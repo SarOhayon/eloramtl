@@ -147,7 +147,7 @@ export async function GET(request: Request) {
   for (const l of showings) {
     const units = l.leasedUnit ? [l.leasedUnit] : (l.units ?? []);
     const att = l.attendance === "came" ? "Came" : l.attendance === "no-show" ? "No-show" : "Not marked";
-    card(`${clock(l.showing!.time)}  ·  ${l.name}  ·  ${att}`, [
+    card(`${clock(l.showing!.time)}  ·  ${l.name}  ·  ${att}${l.showing!.mode === "virtual" ? "  ·  Virtual" : ""}${l.showing!.confirmedAt ? "  ·  Confirmed" : ""}`, [
       [l.type, l.moveIn && `Move-in ${l.moveIn}`, l.phone, l.source].filter(Boolean).join("  ·  "),
       units.length ? `Suites shown: ${units.join(", ")}` : "",
       `Status: ${STATUS[l.status]}${l.note ? `  ·  Note: ${l.note.replace(/\s+/g, " ").slice(0, 220)}` : ""}`,

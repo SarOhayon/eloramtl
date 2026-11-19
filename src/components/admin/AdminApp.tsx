@@ -119,7 +119,9 @@ export function AdminApp({ initial }: { initial: SiteContent }) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [saveState]);
 
-  useEffect(() => window.scrollTo({ top: 0 }), [screen]);
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [screen]);
 
   const upload: Upload = async (file) => {
     setNotice({ kind: "busy", text: `Uploading ${file.name}…` });

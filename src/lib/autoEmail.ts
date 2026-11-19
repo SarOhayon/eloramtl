@@ -158,7 +158,7 @@ export async function sendShowingEmails(lead: Lead, { team, confirm = true }: { 
   const content = await getContent();
   const start = montrealToUtc(lead.showing.date, lead.showing.time);
   const end = new Date(start.getTime() + content.showings.slotMinutes * 60e3);
-  const attachments = [{ filename: "elora-showing.ics", content: Buffer.from(invite(start, end, lead.id, lead.lang)), contentType: "text/calendar; charset=utf-8; method=PUBLISH" }];
+  const attachments = [{ filename: "elora-showing.ics", content: Buffer.from(invite(start, end, lead.id, lead.lang, where(lead))), contentType: "text/calendar; charset=utf-8; method=PUBLISH" }];
   const { date, time } = showingWords(lead.showing.date, lead.showing.time, lead.lang);
   const en = showingWords(lead.showing.date, lead.showing.time, "en");
 
@@ -169,6 +169,7 @@ export async function sendShowingEmails(lead: Lead, { team, confirm = true }: { 
         heading: `${lead.name} booked a showing`,
         rows: [
           ["When", `${en.date} at ${en.time}`],
+          ["Where", where({ ...lead, lang: "en" })],
           ["Phone", lead.phone],
           ["Email", lead.email],
           ["Suite type", lead.type || "Not sure yet"],
@@ -180,7 +181,7 @@ export async function sendShowingEmails(lead: Lead, { team, confirm = true }: { 
         attachments,
       }),
     // Wording set in the admin (Automatic emails → Showing confirmation).
-    confirm && sendTemplate(content.showings.email, lead.lang, lead.email, emailBlanks(content, lead.lang, { name: lead.name, date, time }, await siteBase()), attachments, lead),
+    confirm && sendTemplate(content.showings.email, lead.lang, lead.email, { ...emailBlanks(content, lead.lang, { name: lead.name, date, time }, await siteBase()), address: where(lead) }, attachments, lead),
   ]);
 }
 
@@ -193,7 +194,14 @@ export async function sendFollowUp(lead: Lead) {
 }
 
 // A calendar invite for the showing, with a 30-minute reminder.
-function invite(start: Date, end: Date, id: string, lang: Lang) {
+// Where the visit happens, for the emails and the calendar invite: the building, or a video call.
+function where(lead: Pick<Lead, "showing" | "lang">) {
+  if (lead.showing?.mode !== "virtual") return ADDRESS;
+  const call = lead.lang === "fr" ? "Visite virtuelle (appel vidéo)" : "Virtual tour (video call)";
+  return lead.showing.link ? `${call}: ${lead.showing.link}` : call;
+}
+
+function invite(start: Date, end: Date, id: string, lang: Lang, location: string = ADDRESS) {
   const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
   const title = lang === "fr" ? "Visite à Elora MTL" : "Showing at Elora MTL";
   return [
@@ -207,7 +215,7 @@ function invite(start: Date, end: Date, id: string, lang: Lang) {
     `DTSTART:${stamp(start)}`,
     `DTEND:${stamp(end)}`,
     `SUMMARY:${title}`,
-    `LOCATION:${ADDRESS.replace(/,/g, "\\,")}`,
+    `LOCATION:${location.replace(/,/g, "\\,")}`,
     `DESCRIPTION:${lang === "fr" ? "Des questions? " : "Questions? "}${PHONE_MAIN_DISPLAY}`,
     "BEGIN:VALARM",
     "ACTION:DISPLAY",

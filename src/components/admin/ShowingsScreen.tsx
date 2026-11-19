@@ -6,6 +6,7 @@ import { todayInMontreal, type ShowingHours, type Showings, type SiteContent, ty
 import type { Lead } from "@/lib/leads";
 import { ArrowLeftIcon, CalendarIcon, CloseIcon, PlusIcon } from "./AdminIcons";
 import { Attendance } from "./Attendance";
+import { WhereToggle } from "./InboxScreen";
 import { ScreenTitle, Step, Switch, bigBtn, field, softBtn, useNow, type Update } from "./ui";
 
 const DAYS: { key: Weekday; label: string }[] = [
@@ -212,6 +213,8 @@ function AddByHand({ onLeads, canEmail }: { onLeads: (l: Lead[]) => void; canEma
     type: "",
     lang: "en" as "fr" | "en",
     confirm: true,
+    virtual: false,
+    link: "",
   }));
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
 
@@ -263,6 +266,18 @@ function AddByHand({ onLeads, canEmail }: { onLeads: (l: Lead[]) => void; canEma
             <span className="mb-1 block font-medium">Time</span>
             <input className={field} type="time" required value={form.time} onChange={(e) => set({ time: e.target.value })} />
           </label>
+          <div className="sm:col-span-2 flex flex-wrap items-end gap-3">
+            <div>
+              <span className="mb-1 block font-medium">Where</span>
+              <WhereToggle virtual={form.virtual} onChange={(virtual) => set({ virtual })} />
+            </div>
+            {form.virtual && (
+              <label className="block min-w-56 flex-1">
+                <span className="mb-1 block font-medium">Video link (optional)</span>
+                <input className={field} type="url" placeholder="https://meet.google.com/…" value={form.link} onChange={(e) => set({ link: e.target.value })} />
+              </label>
+            )}
+          </div>
           {canEmail ? (
             <label className="flex items-center gap-3 sm:col-span-2">
               <input type="checkbox" className="size-5 accent-[#503d32]" checked={form.confirm} onChange={(e) => set({ confirm: e.target.checked })} />
@@ -343,6 +358,8 @@ export function WeekSchedule({ leads, showings, loading }: { leads: Lead[]; show
                       <a href={`tel:${l.phone}`} className="block truncate text-xs text-brown-soft underline">{l.phone}</a>
                       {l.type && <span className="block truncate text-xs text-brown-soft">{l.type}</span>}
                       {l.units?.length ? <span className="block text-xs font-medium text-brown">Show: {l.units.join(", ")}</span> : null}
+                      {l.showing!.mode === "virtual" && <span className="block text-xs font-medium text-[#5b6f8c]">📹 Virtual</span>}
+                      {l.showing!.confirmedAt && <span className="block text-xs font-medium text-[#2f5a38]">✓ Confirmed</span>}
                       {l.attendance && <span className="block text-xs font-medium text-brown">{l.attendance === "came" ? "Came" : "No-show"}</span>}
                     </li>
                   ))}

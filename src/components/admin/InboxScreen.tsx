@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { addInquiryByHand, cancelShowing, checkInboxNow, inboxStatus, listLeads, markViewed, readPastedLead, scheduleShowing, updateLead } from "@/app/actions/leads";
+import { addInquiryByHand, cancelShowing, updateShowing, checkInboxNow, inboxStatus, listLeads, markViewed, readPastedLead, scheduleShowing, updateLead } from "@/app/actions/leads";
 import { suggestUnits } from "@/app/actions/suggest";
 import { UNITS, UNIT_TYPES, formatPrice } from "@/data/building";
 import { todayInMontreal, type SiteContent } from "@/data/content";
@@ -211,7 +211,7 @@ export function InboxScreen({ content, update, onTenants }: { content: SiteConte
                     {needsFollowUp(l, now) && <BellIcon className="size-4 text-gold" aria-label="Time to follow up" />}
                   </span>
                   <span className="mt-0.5 block truncate text-sm text-brown-soft">
-                    {[l.showing && `Showing ${dayOf(l.showing.date)} at ${l.showing.time}`, l.type, l.moveIn && `Move-in ${dayOf(l.moveIn)}`, l.phone || l.email].filter(Boolean).join(" · ")}
+                    {[l.showing && `Showing ${dayOf(l.showing.date)} at ${l.showing.time}${l.showing.mode === "virtual" ? " (virtual)" : ""}${l.showing.confirmedAt ? " ✓ confirmed" : ""}`, l.type, l.moveIn && `Move-in ${dayOf(l.moveIn)}`, l.phone || l.email].filter(Boolean).join(" · ")}
                   </span>
                 </span>
                 <span className="hidden shrink-0 text-right text-sm text-brown-soft sm:block">
@@ -503,13 +503,16 @@ function ShowingBox({ lead, onLeads, canEmail }: { lead: Lead; onLeads: (l: Lead
   const [date, setDate] = useState(lead.showing?.date ?? todayInMontreal());
   const [time, setTime] = useState(lead.showing?.time ?? "10:00");
   const [confirmEmail, setConfirmEmail] = useState(true);
+  const [virtual, setVirtual] = useState(lead.showing?.mode === "virtual");
+  const [link, setLink] = useState(lead.showing?.link ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const s = lead.showing;
 
   const save = async () => {
     setBusy(true);
     setError("");
-    const res = await scheduleShowing(lead.id, date, time, canEmail && confirmEmail);
+    const res = await scheduleShowing(lead.id, date, time, canEmail && confirmEmail, { virtual, link });
     setBusy(false);
     if (!res.ok) return setError(res.error);
     onLeads(res.leads);
@@ -535,6 +538,16 @@ function ShowingBox({ lead, onLeads, canEmail }: { lead: Lead; onLeads: (l: Lead
             <span className="mb-1 block text-sm font-medium">Time</span>
             <input type="time" className={`${field} w-36`} value={time} onChange={(e) => setTime(e.target.value)} />
           </label>
+          <div className="block">
+            <span className="mb-1 block text-sm font-medium">Where</span>
+            <WhereToggle virtual={virtual} onChange={setVirtual} />
+          </div>
+          {virtual && (
+            <label className="block min-w-56 flex-1">
+              <span className="mb-1 block text-sm font-medium">Video link (optional)</span>
+              <input type="url" className={field} placeholder="https://meet.google.com/…" value={link} onChange={(e) => setLink(e.target.value)} />
+            </label>
+          )}
           {canEmail ? (
             <label className="mb-3 flex items-center gap-2 text-sm">
               <input type="checkbox" className="size-4 accent-[#503d32]" checked={confirmEmail} onChange={(e) => setConfirmEmail(e.target.checked)} />
@@ -557,8 +570,11 @@ function ShowingBox({ lead, onLeads, canEmail }: { lead: Lead; onLeads: (l: Lead
         lead.showing && (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-medium text-brown">
+              <p className="flex flex-wrap items-center gap-2 font-medium text-brown">
                 Showing: {dayOf(lead.showing.date)} at {lead.showing.time}
+                <span className={`rounded-full px-2.5 py-0.5 text-xs ${s?.mode === "virtual" ? "bg-[#5b6f8c] text-white" : "bg-white text-brown ring-1 ring-brown/20"}`}>
+                  {s?.mode === "virtual" ? "📹 Virtual" : "🏢 At the building"}
+                </span>
               </p>
               <span className="flex gap-4">
                 <button onClick={() => setEditing(true)} className="text-sm font-medium text-brown underline underline-offset-4">
@@ -580,11 +596,73 @@ function ShowingBox({ lead, onLeads, canEmail }: { lead: Lead; onLeads: (l: Lead
                 </button>
               </span>
             </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <WhereToggle
+                virtual={s?.mode === "virtual"}
+                disabled={busy}
+                onChange={async (v) => {
+                  setBusy(true);
+                  const next = await updateShowing(lead.id, { virtual: v });
+                  setBusy(false);
+                  if (next) onLeads(next);
+                }}
+              />
+              {s?.mode === "virtual" &&
+                (s.link ? (
+                  <a href={s.link} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-brown underline underline-offset-4">
+                    Open the video link
+                  </a>
+                ) : (
+                  <button
+                    className="text-sm font-medium text-brown underline underline-offset-4"
+                    onClick={async () => {
+                      const v = prompt("Paste the video link (https://…)");
+                      if (!v) return;
+                      const next = await updateShowing(lead.id, { link: v });
+                      if (next) onLeads(next);
+                    }}
+                  >
+                    Add the video link
+                  </button>
+                ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  const next = await updateShowing(lead.id, { confirmed: !s?.confirmedAt });
+                  setBusy(false);
+                  if (next) onLeads(next);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-md px-4 py-2 text-sm ring-1 transition disabled:opacity-50 ${s?.confirmedAt ? "bg-[#3b6b45] text-white ring-[#3b6b45]" : "bg-white ring-brown/20 hover:ring-brown/40"}`}
+              >
+                {s?.confirmedAt ? "✓ Confirmed" : "Mark as confirmed"}
+              </button>
+              <span className="text-sm text-brown-soft">{s?.confirmedAt ? `They confirmed on ${confirmedFmt.format(new Date(s.confirmedAt))}` : "Not confirmed yet"}</span>
+            </div>
             <Attendance lead={lead} onLeads={onLeads} />
           </>
         )
       )}
     </div>
+  );
+}
+
+const confirmedFmt = new Intl.DateTimeFormat("en-CA", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Montreal" });
+
+// At the building / Virtual, as two joined buttons.
+export function WhereToggle({ virtual, onChange, disabled }: { virtual: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  const btn = (on: boolean) => `px-3 py-2 text-sm transition disabled:opacity-50 ${on ? "bg-action text-white" : "bg-white text-brown hover:bg-cream-deep"}`;
+  return (
+    <span className="inline-flex overflow-hidden rounded-md ring-1 ring-brown/20">
+      <button type="button" disabled={disabled} onClick={() => virtual && onChange(false)} aria-pressed={!virtual} className={btn(!virtual)}>
+        🏢 At the building
+      </button>
+      <button type="button" disabled={disabled} onClick={() => !virtual && onChange(true)} aria-pressed={virtual} className={btn(virtual)}>
+        📹 Virtual
+      </button>
+    </span>
   );
 }
 

@@ -8,7 +8,7 @@ import { getContent } from "@/lib/content";
 import { runDueJobs } from "@/lib/jobs";
 import { sendFollowUp, sendShowingEmails } from "@/lib/autoEmail";
 import { outsideLead } from "@/lib/followUp";
-import { addLead, changeLead, changeLeads, readLeads, type Lead, type LeadStatus } from "@/lib/leads";
+import { addLead, changeLead, changeLeads, readLeads, type Lead, type LeadStatus, type Showing } from "@/lib/leads";
 import { readMorningStatus, sendCheatSheet, sendMorningBrief, type CheatSheetResult } from "@/lib/briefs";
 import { extractLead, importInboxLeads, inboxConfigured, readInboxState, type ExtractedLead, type InboxState } from "@/lib/inboxLeads";
 import { montrealToUtc } from "@/lib/showingSlots";
@@ -100,6 +100,8 @@ export async function addShowingByHand(input: {
   type?: string;
   lang: "fr" | "en";
   confirm: boolean;
+  virtual?: boolean;
+  link?: string;
 }): Promise<{ ok: true; leads: Lead[] } | { ok: false; error: string }> {
   if (!(await isAdmin())) return { ok: false, error: "Please sign in again." };
   const name = String(input.name ?? "").trim().slice(0, 200);
@@ -114,7 +116,7 @@ export async function addShowingByHand(input: {
     phone,
     type: String(input.type ?? "").slice(0, 60) || undefined,
     lang: input.lang === "fr" ? "fr" : "en",
-    showing: { date: input.date, time: input.time },
+    showing: { date: input.date, time: input.time, ...place(input) },
     source: "Added by hand",
   });
   if (!lead) return { ok: false, error: "Couldn't save it. Try again." };
@@ -135,13 +137,13 @@ export async function sendFollowUpNow(id: string): Promise<Lead[] | null> {
 // Books (or moves) a showing for someone already in Inquiries, e.g. after talking with them.
 // No time limits; it then works like a website booking (check-in, follow-up). Moving it clears
 // any check-in and follow-up not sent yet.
-export async function scheduleShowing(id: string, date: string, time: string, confirm: boolean): Promise<{ ok: true; leads: Lead[] } | { ok: false; error: string }> {
+export async function scheduleShowing(id: string, date: string, time: string, confirm: boolean, where: { virtual?: boolean; link?: string } = {}): Promise<{ ok: true; leads: Lead[] } | { ok: false; error: string }> {
   if (!(await isAdmin())) return { ok: false, error: "Please sign in again." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { ok: false, error: "Pick a day and a time." };
   const leads = await changeLeads((l) =>
     l.id === String(id)
       ? {
-          showing: { date, time },
+          showing: { date, time, ...place(where) },
           attendance: undefined,
           followUp: l.followUp?.sentAt ? l.followUp : undefined,
           ...(l.status === "closed" ? { status: "contacted" as const } : {}),
@@ -151,8 +153,41 @@ export async function scheduleShowing(id: string, date: string, time: string, co
   const lead = leads?.find((l) => l.id === String(id));
   if (!leads || !lead) return { ok: false, error: "This inquiry no longer exists." };
   if (confirm) await sendShowingEmails(lead, { team: false });
-  await logActivity({ leadId: lead.id, name: lead.name, what: `Booked a showing for them: ${date} at ${time}`, by: "you" });
+  await logActivity({ leadId: lead.id, name: lead.name, what: `Booked a ${where.virtual ? "virtual" : "building"} showing for them: ${date} at ${time}`, by: "you" });
   return { ok: true, leads };
+}
+
+// Virtual visits keep an optional video link (https only).
+function place(where: { virtual?: boolean; link?: string }): Partial<Showing> {
+  if (!where.virtual) return {};
+  const link = String(where.link ?? "").trim().slice(0, 500);
+  return { mode: "virtual", ...(/^https:\/\/\S+$/i.test(link) ? { link } : {}) };
+}
+
+// Change a booked visit without moving it: at the building or virtual (and its link), and whether
+// they confirmed (with the time they did).
+export async function updateShowing(id: string, patch: { virtual?: boolean; link?: string; confirmed?: boolean }): Promise<Lead[] | null> {
+  if (!(await isAdmin())) return null;
+  const lead = (await readLeads()).find((l) => l.id === String(id));
+  if (!lead?.showing) return null;
+  const s: Showing = { ...lead.showing };
+  const what: string[] = [];
+  if (patch.virtual !== undefined || patch.link !== undefined) {
+    const virtual = patch.virtual ?? s.mode === "virtual";
+    const next = place({ virtual, link: patch.link ?? s.link });
+    delete s.mode;
+    delete s.link;
+    Object.assign(s, next);
+    if (virtual !== (lead.showing.mode === "virtual")) what.push(virtual ? "Changed the showing to virtual" : "Changed the showing to at the building");
+  }
+  if (patch.confirmed !== undefined) {
+    if (patch.confirmed) s.confirmedAt = new Date().toISOString();
+    else delete s.confirmedAt;
+    what.push(patch.confirmed ? `Marked the ${s.date} showing as confirmed` : "Removed the confirmation");
+  }
+  const leads = await changeLead(lead.id, { showing: s });
+  if (leads) await logActivity(...what.map((w) => ({ leadId: lead.id, name: lead.name, what: w, by: "you" as const })));
+  return leads;
 }
 
 // Leads from the mailbox: when it last checked, and a button to check right away.

@@ -172,7 +172,7 @@ export async function sendMorningBrief(today: string) {
     note: ai?.funFact ? `🎉 Fun fact of the day\n${ai.funFact}` : undefined,
     sections: [
       ...(heads.length ? [{ title: "⚠️ Heads-up", lines: heads }] : []),
-      { title: "Today's showings", cards: showings.map((l) => card(l, `${clock(l.showing!.time)} · ${l.name}`)), empty: "No showings today." },
+      { title: "Today's showings", cards: showings.map((l) => card(l, `${clock(l.showing!.time)} · ${l.name}${l.showing!.mode === "virtual" ? " · 📹 Virtual" : ""}${l.showing!.confirmedAt ? " · ✓ Confirmed" : ""}`)), empty: "No showings today." },
       { title: "New leads", cards: fresh.map((l) => card(l, l.name)), empty: "No new leads since yesterday." },
       {
         title: "Time to follow up",

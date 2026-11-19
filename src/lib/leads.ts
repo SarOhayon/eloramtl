@@ -17,7 +17,7 @@ export type Lead = {
   moveIn?: string; // YYYY-MM-DD
   comments?: string;
   lang: "fr" | "en";
-  showing?: { date: string; time: string }; // YYYY-MM-DD, HH:MM (Montréal)
+  showing?: Showing;
   status: LeadStatus;
   statusAt?: string; // ISO: when the status last changed (or a reminder was snoozed)
   note?: string; // the team's own note
@@ -32,6 +32,9 @@ export type Lead = {
   leasedUnit?: string; // the suite they leased (Leased tenants)
   viewedAt?: string; // ISO: when the team last opened this card in the admin
 };
+// A booked visit: YYYY-MM-DD and HH:MM (Montréal); at the building unless `mode` is "virtual" (with an
+// optional video link); `confirmedAt` is when the person confirmed they're coming.
+export type Showing = { date: string; time: string; mode?: "virtual"; link?: string; confirmedAt?: string };
 export type Suggestion = { at: string; summary: string; picks: { unit: string; reason: string }[]; ask: string };
 
 const KEY = "leads/index.json";
