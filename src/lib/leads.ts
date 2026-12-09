@@ -31,6 +31,7 @@ export type Lead = {
   cheatSheetAt?: string; // ISO: when the pre-tour cheat sheet was emailed to the team
   leasedUnit?: string; // the suite they leased (Leased tenants)
   viewedAt?: string; // ISO: when the team last opened this card in the admin
+  renewals?: { at: string; title: string; text: string }[]; // renewal letters saved from the renewal assistant
 };
 // A booked visit: YYYY-MM-DD and HH:MM (Montréal); at the building unless `mode` is "virtual" (with an
 // optional video link); `confirmedAt` is when the person confirmed they're coming.
@@ -71,7 +72,7 @@ export async function addLead(lead: Omit<Lead, "id" | "createdAt" | "status"> & 
   }
 }
 
-type Patch = Partial<Pick<Lead, "status" | "statusAt" | "note" | "suggestion" | "attendance" | "followUp" | "showing" | "units" | "cheatSheetAt" | "leasedUnit" | "viewedAt">>;
+type Patch = Partial<Pick<Lead, "status" | "statusAt" | "note" | "suggestion" | "attendance" | "followUp" | "showing" | "units" | "cheatSheetAt" | "leasedUnit" | "viewedAt" | "renewals">>;
 
 // Changes one lead; a field set to undefined is removed.
 export async function changeLead(id: string, patch: Patch): Promise<Lead[] | null> {

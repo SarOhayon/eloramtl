@@ -8,6 +8,7 @@ import { dictionaries } from "@/i18n/dictionaries";
 import type { Lead } from "@/lib/leads";
 import { CheckIcon, KeyIcon } from "./AdminIcons";
 import { ScreenTitle, field, softBtn, type Update } from "./ui";
+import { downloadLetter } from "./RenewalsScreen";
 
 const TYPES = dictionaries.en.types;
 const day = new Intl.DateTimeFormat("en-CA", { dateStyle: "long", timeZone: "America/Montreal" });
@@ -87,6 +88,23 @@ export function TenantsScreen({ content, update }: { content: SiteContent; updat
                   )}
                 </div>
                 {l.note && <p className="mt-3 whitespace-pre-line rounded-md bg-white px-4 py-3 text-brown ring-1 ring-sand">{l.note}</p>}
+                {l.renewals?.length ? (
+                  <div className="mt-3 rounded-md bg-white px-4 py-3 ring-1 ring-sand">
+                    <p className="text-sm font-medium text-brown">Renewal letters</p>
+                    <ul className="mt-1 divide-y divide-sand text-sm">
+                      {l.renewals.map((r) => (
+                        <li key={r.at} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                          <span>
+                            {r.title} <span className="text-brown-soft">· {day.format(new Date(r.at))}</span>
+                          </span>
+                          <button className="font-medium text-brown underline underline-offset-4" onClick={() => downloadLetter(r.text, r.title)}>
+                            📄 Download PDF
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
                 <button className="mt-3 text-sm text-brown-soft underline underline-offset-4" onClick={() => change(l.id, { status: "toured" })}>
                   Not leased after all? Move back to Inquiries
                 </button>

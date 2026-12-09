@@ -28,6 +28,7 @@ import {
   PlusIcon,
   PriceIcon,
   KeyIcon,
+  RenewIcon,
   SparkleIcon,
   TableIcon,
   TagIcon,
@@ -44,6 +45,7 @@ import { StatsScreen } from "./StatsScreen";
 import { SunScreen } from "./SunScreen";
 import { AiScreen } from "./AiScreen";
 import { TenantsScreen } from "./TenantsScreen";
+import { RenewalsScreen } from "./RenewalsScreen";
 import { ThemeToggle } from "./ThemeToggle";
 import { DailyReport } from "./DailyReport";
 import { aiAccount } from "@/app/actions/ai";
@@ -56,7 +58,7 @@ import { BackToTop } from "../BackToTop";
 // A deliberately simple admin: a home screen with big buttons, one task per screen,
 // plain-English help and automatic saving.
 
-type Screen = "home" | "inbox" | "promo" | "notice" | "apartments" | "showings" | "emails" | "chat" | "photos" | "prices" | "text" | "stats" | "sun" | "ai" | "tenants";
+type Screen = "home" | "inbox" | "promo" | "notice" | "apartments" | "showings" | "emails" | "chat" | "photos" | "prices" | "text" | "stats" | "sun" | "ai" | "tenants" | "renewals";
 
 const TYPE_LABELS = dictionaries.en.types;
 const isPdf = (src: string) => src.endsWith(".pdf");
@@ -186,6 +188,7 @@ export function AdminApp({ initial }: { initial: SiteContent }) {
             {screen === "sun" && <SunScreen content={content} update={update} upload={upload} />}
             {screen === "ai" && <AiScreen content={content} update={update} />}
             {screen === "tenants" && <TenantsScreen content={content} update={update} />}
+            {screen === "renewals" && <RenewalsScreen />}
             {screen === "apartments" && <ApartmentsScreen content={content} update={update} upload={upload} />}
             {screen === "photos" && <PhotosScreen content={content} update={update} upload={upload} />}
             {screen === "prices" && <PricesScreen content={content} update={update} />}
@@ -254,6 +257,7 @@ function Home({ content, go }: { content: SiteContent; go: (s: Screen) => void }
           "Nothing new"
         ),
     },
+    { screen: "renewals", icon: <RenewIcon className="size-6" />, title: "Lease renewals", text: "Your renewal agent: draft renewal offer letters, download them as PDFs or save them on tenants’ cards." },
     { screen: "tenants", icon: <KeyIcon className="size-6" />, title: "Leased tenants", text: "Everyone who signed: the suite they took and when.", note: tenants === null ? undefined : `${tenants} leased` },
     {
       screen: "showings",
