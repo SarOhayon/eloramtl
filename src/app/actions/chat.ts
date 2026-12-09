@@ -1,6 +1,7 @@
 "use server";
 
 import Anthropic from "@anthropic-ai/sdk";
+import { claude } from "@/lib/claude";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { headers } from "next/headers";
 import { z } from "zod";
@@ -67,7 +68,7 @@ export async function askElora(history: ChatTurn[], lang: "fr" | "en"): Promise<
   if ((today?.counts.chat ?? 0) >= PER_DAY) return { ok: false, error: "busy" };
 
   try {
-    const client = new Anthropic();
+    const client = claude();
     const response = await client.beta.messages.parse({
       model: "claude-opus-5-5",
       max_tokens: 2000,
@@ -153,7 +154,7 @@ export async function testChat(): Promise<{ ok: boolean; message: string } | nul
   if (!(await isAdmin())) return null;
   if (!process.env.ANTHROPIC_API_KEY) return { ok: false, message: "No AI key on the server. Add ANTHROPIC_API_KEY in Amplify (Hosting → Environment variables), then redeploy." };
   try {
-    const client = new Anthropic();
+    const client = claude();
     const response = await client.messages.create({ model: "claude-opus-5-5", max_tokens: 16, messages: [{ role: "user", content: "Reply with OK." }] });
     await recordAiUsage("test", response.usage);
     return { ok: true, message: "The AI answered. The chat is working." };
@@ -161,7 +162,7 @@ export async function testChat(): Promise<{ ok: boolean; message: string } | nul
     const raw = err instanceof Error ? err.message : String(err);
     const why =
       err instanceof Anthropic.AuthenticationError
-        ? "The AI key is not valid. Copy it again from console.anthropic.com (API keys), paste it in Amplify without spaces, and redeploy."
+        ? "Anthropic didn't accept the AI key. If your key starts with sk-ant-usr, add ANTHROPIC_WORKSPACE_ID (your workspace ID, wrkspc_…) in Amplify and redeploy. Otherwise copy the key again from console.anthropic.com (API keys), paste it in Amplify without spaces, and redeploy."
         : /credit balance|billing/i.test(raw)
           ? "Your Anthropic account has no credit. Add credit at console.anthropic.com → Billing (it can take a few minutes to start working)."
           : err instanceof Anthropic.PermissionDeniedError

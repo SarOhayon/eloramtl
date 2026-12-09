@@ -1,6 +1,7 @@
 "use server";
 
 import Anthropic from "@anthropic-ai/sdk";
+import { claude, detail } from "@/lib/claude";
 import { logActivity } from "@/lib/activity";
 import { isAdmin } from "@/lib/adminAuth";
 import { changeLead, readLeads, type Lead } from "@/lib/leads";
@@ -30,9 +31,10 @@ async function environmentId(client: Anthropic): Promise<string | null> {
   }
   return found[0] ?? null;
 }
-const explain = (err: unknown) =>
+const explain = (err: unknown) => `${reason(err)} (Details: ${detail(err)})`;
+const reason = (err: unknown) =>
   err instanceof Anthropic.AuthenticationError
-    ? "The AI key isn't valid. Check ANTHROPIC_API_KEY in Amplify."
+    ? "Anthropic didn't accept the AI key. If it starts with sk-ant-usr, also add ANTHROPIC_WORKSPACE_ID (wrkspc_…) in Amplify; otherwise check ANTHROPIC_API_KEY."
     : err instanceof Anthropic.NotFoundError
       ? "The agent or its environment wasn't found. Check RENEWAL_AGENT_ID and RENEWAL_ENVIRONMENT_ID (same Anthropic workspace as the AI key)."
       : err instanceof Anthropic.PermissionDeniedError
@@ -47,7 +49,7 @@ export async function renewalSetup(): Promise<{ ready: boolean; missing: string[
   const missing = [!process.env.ANTHROPIC_API_KEY && "ANTHROPIC_API_KEY", !agent && "RENEWAL_AGENT_ID"].filter(Boolean) as string[];
   // Without RENEWAL_ENVIRONMENT_ID, the account must have exactly one environment.
   if (!missing.length && !environment) {
-    const found = await environmentId(new Anthropic()).catch(() => null);
+    const found = await environmentId(claude()).catch(() => null);
     if (!found) missing.push("RENEWAL_ENVIRONMENT_ID");
   }
   return { ready: !missing.length, missing };
@@ -58,7 +60,7 @@ export async function startRenewalChat(): Promise<{ ok: true; sessionId: string 
   if (!(await isAdmin())) return { ok: false, error: "Please sign in again." };
   const { agent } = config();
   try {
-    const client = new Anthropic();
+    const client = claude();
     const environment = await environmentId(client);
     if (!environment) return { ok: false, error: "Add RENEWAL_ENVIRONMENT_ID (env_…) in Amplify: your Anthropic account has more than one environment, or none." };
     const session = await client.beta.sessions.create({
@@ -78,7 +80,7 @@ export async function sendRenewalMessage(sessionId: string, text: string): Promi
   const message = String(text ?? "").trim().slice(0, 8000);
   if (!SESSION.test(sessionId) || !message) return { ok: false, error: "Type a message first." };
   try {
-    await new Anthropic().beta.sessions.events.send(sessionId, { events: [{ type: "user.message", content: [{ type: "text", text: message }] }] });
+    await claude().beta.sessions.events.send(sessionId, { events: [{ type: "user.message", content: [{ type: "text", text: message }] }] });
     return { ok: true };
   } catch (err) {
     console.error("[renewals] send", err);
@@ -89,7 +91,7 @@ export async function sendRenewalMessage(sessionId: string, text: string): Promi
 // The conversation so far, the agent's state, and any tool it's waiting for permission to use.
 export async function renewalTranscript(sessionId: string): Promise<RenewalTranscript | null> {
   if (!(await isAdmin()) || !SESSION.test(sessionId)) return null;
-  const client = new Anthropic();
+  const client = claude();
   try {
     const messages: RenewalMessage[] = [];
     const asked = new Map<string, RenewalRequest>();
@@ -119,7 +121,7 @@ export async function renewalTranscript(sessionId: string): Promise<RenewalTrans
 export async function answerRenewalRequest(sessionId: string, toolUseId: string, allow: boolean): Promise<boolean> {
   if (!(await isAdmin()) || !SESSION.test(sessionId) || !/^[\w-]+$/.test(toolUseId)) return false;
   try {
-    await new Anthropic().beta.sessions.events.send(sessionId, { events: [{ type: "user.tool_confirmation", tool_use_id: toolUseId, result: allow ? "allow" : "deny" }] });
+    await claude().beta.sessions.events.send(sessionId, { events: [{ type: "user.tool_confirmation", tool_use_id: toolUseId, result: allow ? "allow" : "deny" }] });
     return true;
   } catch (err) {
     console.error("[renewals] confirm", err);

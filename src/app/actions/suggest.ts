@@ -1,6 +1,7 @@
 "use server";
 
 import Anthropic from "@anthropic-ai/sdk";
+import { claude } from "@/lib/claude";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { recordAiUsage } from "@/lib/aiUsage";
@@ -64,7 +65,7 @@ export async function suggestUnits(leadId: string): Promise<SuggestResult> {
     .join("\n");
 
   try {
-    const client = new Anthropic();
+    const client = claude();
     const response = await client.beta.messages.parse({
       model: "claude-opus-5-5",
       max_tokens: 4000,

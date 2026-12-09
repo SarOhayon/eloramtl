@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { claude } from "./claude";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
@@ -177,7 +177,7 @@ export async function extractLead(mail: { from: string; replyTo: string; subject
     return { name: person?.[1]?.replace(/"/g, "").trim() || mail.subject.slice(0, 80) || "Email lead", email, phone, comments: body.slice(0, 3000), source: guessSource, lang: french ? "fr" : "en" };
   }
 
-  const client = new Anthropic();
+  const client = claude();
   const response = await client.beta.messages.parse({
     model: "claude-opus-5-5",
     max_tokens: 4000,

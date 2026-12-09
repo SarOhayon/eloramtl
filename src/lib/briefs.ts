@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { claude } from "./claude";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { aiWarnings } from "./aiAlerts";
@@ -71,7 +71,7 @@ const theirWords = (l: Lead) => {
 const details = (l: Lead) => [l.type, l.moveIn && `Move-in ${fmtDay(l.moveIn)}`, l.phone && fmtPhone(l.phone), l.source].filter(Boolean).join(" · ");
 
 async function ask<T extends z.ZodType>(feature: AiFeature, schema: T, system: string, prompt: string, effort: "low" | "medium"): Promise<z.infer<T> | null> {
-  const client = new Anthropic();
+  const client = claude();
   const response = await client.beta.messages.parse({
     model: "claude-opus-5-5",
     max_tokens: 6000,

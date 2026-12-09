@@ -10,7 +10,7 @@ frontend:
       commands:
         # Amplify doesn't hand environment variables to the running site (server actions,
         # email), so copy the ones the site needs into .env.production before building.
-        - env | grep -E '^(SMTP_|IMAP_|RENEWAL_|ANTHROPIC_ADMIN_KEY=|MAIL_TO=|GOOGLE_PLACES_API_KEY=|GOOGLE_PLACE_ID=|NEXT_PUBLIC_|ELORA_S3_|APPROVAL_SECRET=|SITE_URL=|WHATSAPP_|APPROVER_WHATSAPP=|ADMIN_PASSWORD=|ANTHROPIC_API_KEY=|CRON_SECRET=)' >> .env.production || true
+        - env | grep -E '^(SMTP_|IMAP_|RENEWAL_|ANTHROPIC_WORKSPACE_ID=|ANTHROPIC_ADMIN_KEY=|MAIL_TO=|GOOGLE_PLACES_API_KEY=|GOOGLE_PLACE_ID=|NEXT_PUBLIC_|ELORA_S3_|APPROVAL_SECRET=|SITE_URL=|WHATSAPP_|APPROVER_WHATSAPP=|ADMIN_PASSWORD=|ANTHROPIC_API_KEY=|CRON_SECRET=)' >> .env.production || true
         # Names only (never values), to check in the build log which settings the site will get.
         - 'echo "Settings passed to the site: $(cut -d= -f1 .env.production | sort | tr "\n" " ")"'
         - npm run build
