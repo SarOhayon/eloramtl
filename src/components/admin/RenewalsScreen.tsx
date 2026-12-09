@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { answerRenewalRequest, renewalSetup, renewalTranscript, saveRenewalToTenant, sendRenewalMessage, startRenewalChat, type RenewalTranscript } from "@/app/actions/renewals";
+import { answerRenewalRequest, renewalConnection, renewalSetup, renewalTranscript, saveRenewalToTenant, sendRenewalMessage, startRenewalChat, type DriveCheck, type RenewalTranscript } from "@/app/actions/renewals";
 import { listLeads } from "@/app/actions/leads";
 import type { Lead } from "@/lib/leads";
 import { RenewIcon } from "./AdminIcons";
@@ -137,6 +137,7 @@ export function RenewalsScreen() {
           To connect your renewal agent, add {setup.missing.map((m) => <code key={m} className="mx-1 rounded bg-white px-1.5 py-0.5 text-sm ring-1 ring-sand">{m}</code>)} in Amplify (Hosting → Environment variables), then redeploy. The agent ID starts with “agent_”, the environment ID with “env_” (both in console.anthropic.com → Managed Agents).
         </p>
       )}
+      {setup?.ready && <DriveStatus />}
 
       <section className="overflow-hidden rounded-lg bg-cream shadow-xl shadow-brown/10 ring-1 ring-sand">
         <div className="flex items-center justify-between gap-3 border-t-2 border-gold bg-brown px-5 py-4 text-cream">
@@ -303,6 +304,72 @@ function Formatted({ text }: { text: string }) {
         ) : (
           <div key={i} className="h-2" />
         ),
+      )}
+    </div>
+  );
+}
+
+// Whether the agent's new conversations get the Google Drive login (kept in a Console vault).
+function DriveStatus() {
+  const [check, setCheck] = useState<DriveCheck | null | undefined>(undefined);
+  const [open, setOpen] = useState(false);
+  const run = () => {
+    setCheck(undefined);
+    renewalConnection().then(setCheck);
+  };
+  useEffect(() => {
+    renewalConnection().then(setCheck);
+  }, []);
+  if (check === null) return null;
+  if (check === undefined) return <p className="mb-4 text-sm text-brown-soft">Checking the Google Drive connection…</p>;
+
+  const picked = check.vaults.filter((v) => check.picked.includes(v.id));
+  const good = picked.some((v) => v.logins.some((l) => l.matches && !l.expired));
+  const expired = picked.some((v) => v.logins.some((l) => l.matches && l.expired));
+  const message = check.error
+    ? `The check couldn’t finish (${check.error}).`
+    : good
+      ? "Google Drive is connected. New conversations get the login."
+      : expired
+        ? "The Google Drive login in your vault has expired. Reconnect Google Drive in that vault (console.anthropic.com → Managed Agents → Vaults), then start a new conversation."
+        : !check.vaults.length
+          ? "No vault was found for this AI key, so the agent has no saved Google Drive login. In console.anthropic.com → Managed Agents → Vaults, create a vault in the same workspace as the key and connect Google Drive in it (the agent’s Drive address is below)."
+          : check.vaults.some((v) => v.logins.length)
+            ? "Your vault has a login, but not for the Drive address your agent uses (see below). Reconnect Google Drive in the vault using that exact address, or add RENEWAL_VAULT_IDS in Amplify."
+            : "Your vault is empty: Google Drive was never connected in it. Open it in console.anthropic.com → Managed Agents → Vaults and connect Google Drive.";
+
+  return (
+    <div className={`mb-4 rounded-md px-4 py-3 text-sm ${good ? "bg-white text-brown ring-1 ring-sand" : "bg-gold-light/60 text-brown"}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p>
+          <span className="mr-1">{good ? "✓" : "⚠"}</span>
+          {message}
+        </p>
+        <span className="flex gap-3">
+          <button onClick={() => setOpen(!open)} className="underline underline-offset-2">{open ? "Hide details" : "Details"}</button>
+          <button onClick={run} className="underline underline-offset-2">Check again</button>
+        </span>
+      </div>
+      {open && (
+        <div className="mt-3 space-y-2 break-all text-xs text-brown-soft">
+          <p>
+            <b>Agent’s tools:</b> {check.servers.length ? check.servers.map((m) => `${m.name} (${m.url})`).join(", ") : "none found"}
+          </p>
+          {check.vaults.length ? (
+            check.vaults.map((v) => (
+              <p key={v.id}>
+                <b>{v.name}</b> <code>{v.id}</code> {check.picked.includes(v.id) ? "· used" : "· not used"}
+                {check.pinned && check.picked.includes(v.id) ? " (RENEWAL_VAULT_IDS)" : ""}:{" "}
+                {v.logins.length
+                  ? v.logins.map((l) => `${l.url || l.kind}${l.matches ? " ✓ matches" : " ✗ no match"}${l.expired ? " (expired)" : ""}`).join(", ")
+                  : "no logins"}
+              </p>
+            ))
+          ) : (
+            <p>No vaults visible to this AI key.</p>
+          )}
+          <p>After fixing it, click “New conversation”: a conversation keeps the logins it started with.</p>
+        </div>
       )}
     </div>
   );

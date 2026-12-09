@@ -20,21 +20,56 @@ const SESSION = /^sesn_[A-Za-z0-9]+$/;
 const ELORA_RENEWAL_AGENT = "agent_01W9z5L5BSYFSstuZV2F1TQQ";
 const config = () => ({ agent: process.env.RENEWAL_AGENT_ID || ELORA_RENEWAL_AGENT, environment: process.env.RENEWAL_ENVIRONMENT_ID ?? "" });
 
-// The vault(s) holding the agent's logins (e.g. Google Drive for the rent roll): RENEWAL_VAULT_IDS
-// (vlt_…, comma-separated), or the account's only vault. Without one, the agent can't reach Drive.
-async function vaultIds(client: Anthropic): Promise<string[]> {
-  const set = (process.env.RENEWAL_VAULT_IDS ?? "").split(",").map((v) => v.trim()).filter((v) => /^vlt_\w+$/.test(v));
-  if (set.length) return set;
-  const found: string[] = [];
+// The vault(s) holding the agent's logins (e.g. Google Drive for the rent roll). A login only works
+// when its MCP server URL is one the agent uses. RENEWAL_VAULT_IDS (vlt_…, comma-separated) wins;
+// otherwise every vault with a matching login, or the account's only vault.
+export type DriveCheck = {
+  servers: { name: string; url: string }[];
+  vaults: { id: string; name: string; logins: { url: string; kind: string; matches: boolean; expired: boolean }[] }[];
+  picked: string[];
+  pinned: boolean;
+  error?: string;
+};
+const sameUrl = (a: string, b: string) => a.replace(/\/+$/, "").toLowerCase() === b.replace(/\/+$/, "").toLowerCase();
+
+async function driveCheck(client: Anthropic): Promise<DriveCheck> {
+  const pinnedIds = (process.env.RENEWAL_VAULT_IDS ?? "").split(",").map((v) => v.trim()).filter((v) => /^vlt_\w+$/.test(v));
+  const check: DriveCheck = { servers: [], vaults: [], picked: pinnedIds, pinned: pinnedIds.length > 0 };
   try {
+    const agent = await client.beta.agents.retrieve(config().agent);
+    check.servers = (agent.mcp_servers ?? []).map((m) => ({ name: m.name, url: m.url }));
     for await (const vault of client.beta.vaults.list()) {
-      if (!vault.archived_at) found.push(vault.id);
-      if (found.length > 1) return [];
+      if (vault.archived_at) continue;
+      const logins: DriveCheck["vaults"][number]["logins"] = [];
+      for await (const cred of client.beta.vaults.credentials.list(vault.id)) {
+        if (cred.archived_at) continue;
+        const url = "mcp_server_url" in cred.auth ? cred.auth.mcp_server_url : "";
+        const expiresAt = "expires_at" in cred.auth ? cred.auth.expires_at : null;
+        const refreshable = "refresh" in cred.auth && !!cred.auth.refresh;
+        logins.push({
+          url,
+          kind: cred.auth.type,
+          matches: !!url && check.servers.some((m) => sameUrl(m.url, url)),
+          expired: !!expiresAt && !refreshable && new Date(expiresAt).getTime() < Date.now(),
+        });
+      }
+      check.vaults.push({ id: vault.id, name: vault.display_name, logins });
     }
   } catch (err) {
-    console.error("[renewals] vaults", err);
+    console.error("[renewals] drive check", err);
+    check.error = detail(err);
   }
-  return found;
+  if (!check.pinned) {
+    const matching = check.vaults.filter((v) => v.logins.some((l) => l.matches)).map((v) => v.id);
+    check.picked = matching.length ? matching : check.vaults.length === 1 ? [check.vaults[0].id] : [];
+  }
+  return check;
+}
+
+// For the admin: which logins the agent's conversations get, in plain words.
+export async function renewalConnection(): Promise<DriveCheck | null> {
+  if (!(await isAdmin()) || !process.env.ANTHROPIC_API_KEY) return null;
+  return driveCheck(claude());
 }
 
 // The environment to run sessions in: the one set in Amplify, or the account's only one.
@@ -80,7 +115,7 @@ export async function startRenewalChat(): Promise<{ ok: true; sessionId: string 
     const client = claude();
     const environment = await environmentId(client);
     if (!environment) return { ok: false, error: "Add RENEWAL_ENVIRONMENT_ID (env_…) in Amplify: your Anthropic account has more than one environment, or none." };
-    const vaults = await vaultIds(client);
+    const vaults = (await driveCheck(client)).picked;
     const session = await client.beta.sessions.create({
       agent,
       environment_id: environment,
