@@ -20,6 +20,23 @@ const SESSION = /^sesn_[A-Za-z0-9]+$/;
 const ELORA_RENEWAL_AGENT = "agent_01W9z5L5BSYFSstuZV2F1TQQ";
 const config = () => ({ agent: process.env.RENEWAL_AGENT_ID || ELORA_RENEWAL_AGENT, environment: process.env.RENEWAL_ENVIRONMENT_ID ?? "" });
 
+// The vault(s) holding the agent's logins (e.g. Google Drive for the rent roll): RENEWAL_VAULT_IDS
+// (vlt_…, comma-separated), or the account's only vault. Without one, the agent can't reach Drive.
+async function vaultIds(client: Anthropic): Promise<string[]> {
+  const set = (process.env.RENEWAL_VAULT_IDS ?? "").split(",").map((v) => v.trim()).filter((v) => /^vlt_\w+$/.test(v));
+  if (set.length) return set;
+  const found: string[] = [];
+  try {
+    for await (const vault of client.beta.vaults.list()) {
+      if (!vault.archived_at) found.push(vault.id);
+      if (found.length > 1) return [];
+    }
+  } catch (err) {
+    console.error("[renewals] vaults", err);
+  }
+  return found;
+}
+
 // The environment to run sessions in: the one set in Amplify, or the account's only one.
 async function environmentId(client: Anthropic): Promise<string | null> {
   const set = config().environment;
@@ -63,9 +80,11 @@ export async function startRenewalChat(): Promise<{ ok: true; sessionId: string 
     const client = claude();
     const environment = await environmentId(client);
     if (!environment) return { ok: false, error: "Add RENEWAL_ENVIRONMENT_ID (env_…) in Amplify: your Anthropic account has more than one environment, or none." };
+    const vaults = await vaultIds(client);
     const session = await client.beta.sessions.create({
       agent,
       environment_id: environment,
+      ...(vaults.length ? { vault_ids: vaults } : {}),
       title: `Elora renewals · ${new Date().toLocaleDateString("en-CA", { timeZone: "America/Montreal" })}`,
     });
     return { ok: true, sessionId: session.id };
