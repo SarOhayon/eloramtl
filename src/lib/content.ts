@@ -1,6 +1,8 @@
 import { connection } from "next/server";
+import { UNITS } from "@/data/building";
 import { DEFAULT_CONTENT, type EmailTemplate, type SiteContent } from "@/data/content";
 import { withLogo } from "@/data/emailDesigns";
+import { readUnitTypes } from "./rentRoll";
 import { getFile, putFile } from "./storage";
 
 const KEY = "content/site.json";
@@ -87,11 +89,26 @@ export async function getContent(): Promise<SiteContent> {
   } catch (err) {
     console.error("[content] could not read, using defaults", err);
   }
+  value = await withRollTypes(value);
   memo = { at: Date.now(), value };
   return value;
 }
 
 export async function saveContent(content: SiteContent) {
   await putFile(KEY, JSON.stringify(content, null, 2), "application/json");
-  memo = { at: Date.now(), value: content };
+  memo = { at: Date.now(), value: await withRollTypes(content) };
+}
+
+// Unit types from the rent roll (when the team uses them), with the bedrooms and bathrooms that go with them.
+const BEDS = { studio: 0, "1br": 1, "1br-den": 1, "2br": 2, "3br": 3 } as const;
+async function withRollTypes(content: SiteContent): Promise<SiteContent> {
+  const types = await readUnitTypes().catch(() => ({}) as Awaited<ReturnType<typeof readUnitTypes>>);
+  if (!Object.keys(types).length) return content;
+  const suites = { ...content.suites };
+  for (const [id, type] of Object.entries(types)) {
+    const unit = UNITS.find((u) => u.id === id);
+    if (!unit || unit.type === type) continue;
+    suites[id] = { ...suites[id], type, beds: BEDS[type], baths: type === "2br" || type === "3br" ? 2 : 1 };
+  }
+  return { ...content, suites };
 }

@@ -56,6 +56,12 @@ export const KeyIcon = (p: P) => (
     <path d="M10.8 12.2 19 4M16 7l2.5 2.5M14 9l2 2" />
   </Icon>
 );
+export const SheetIcon = (p: P) => (
+  <Icon {...p}>
+    <rect x="4.5" y="3.5" width="15" height="17" rx="1.5" />
+    <path d="M4.5 9h15M4.5 14.5h15M10 9v11.5" />
+  </Icon>
+);
 export const PlusIcon = (p: P) => (
   <Icon {...p}>
     <path d="M12 5v14M5 12h14" />

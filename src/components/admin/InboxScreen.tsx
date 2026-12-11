@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { addInquiryByHand, cancelShowing, updateShowing, checkInboxNow, inboxStatus, listLeads, markViewed, readPastedLead, scheduleShowing, updateLead } from "@/app/actions/leads";
 import { suggestUnits } from "@/app/actions/suggest";
 import { UNITS, UNIT_TYPES, formatPrice } from "@/data/building";
-import { todayInMontreal, type SiteContent } from "@/data/content";
+import { liveUnits, todayInMontreal, type SiteContent } from "@/data/content";
 import { dictionaries } from "@/i18n/dictionaries";
 import { FOLLOW_UP_AFTER_DAYS, daysSinceUpdate, needsFollowUp, outsideLead } from "@/lib/followUp";
 import type { InboxState } from "@/lib/inboxLeads";
@@ -371,7 +371,7 @@ function duplicatesOf(leads: Lead[]): Record<string, Lead[]> {
 function UnitsToShow({ lead, content, onSave }: { lead: Lead; content: SiteContent; onSave: (units: string[]) => void }) {
   const chosen = lead.units ?? [];
   const label = (id: string) => {
-    const u = UNITS.find((x) => x.id === id);
+    const u = liveUnits(content.suites).find((x) => x.id === id);
     if (!u) return `Suite ${id}`;
     const info = content.suites[id] ?? {};
     return `${id} · ${TYPES[u.type]} · ${formatPrice(info.price ?? content.prices[u.type], "en")}`;
@@ -462,7 +462,7 @@ function Suggestions({ lead, content, onLeads }: { lead: Lead; content: SiteCont
           {s.picks.length > 0 && (
             <ol className="mt-3 space-y-2">
               {s.picks.map((p, i) => {
-                const u = UNITS.find((x) => x.id === p.unit);
+                const u = liveUnits(content.suites).find((x) => x.id === p.unit);
                 const info = content.suites[p.unit] ?? {};
                 return (
                   <li key={p.unit} className="flex gap-3 rounded-md bg-cream-deep px-3 py-2.5">

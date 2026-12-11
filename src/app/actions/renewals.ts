@@ -5,6 +5,8 @@ import { claude, detail } from "@/lib/claude";
 import { logActivity } from "@/lib/activity";
 import { isAdmin } from "@/lib/adminAuth";
 import { changeLead, readLeads, type Lead } from "@/lib/leads";
+import { readRoll, readRollSettings, rowsForUnit } from "@/lib/rentRoll";
+import { UNITS } from "@/data/building";
 
 // The lease renewal assistant in the admin: a chat with the team's own Claude agent (Managed Agents):
 // the Elora renewal agent, or RENEWAL_AGENT_ID; its environment is RENEWAL_ENVIRONMENT_ID, or the
@@ -72,6 +74,21 @@ export async function renewalConnection(): Promise<DriveCheck | null> {
   return driveCheck(claude());
 }
 
+// The rows of the website's copy of the rent roll for the suites a message names, so the agent
+// has them even when it can't open the sheet. Added to the message; the chat doesn't show it.
+const ROLL_NOTE = "[Rent roll from the website";
+async function rollFor(message: string): Promise<string | null> {
+  const ids = new Set(UNITS.map((u) => u.id));
+  const units = [...new Set(message.match(/\b[1-7]\d{2}\b/g) ?? [])].filter((u) => ids.has(u)).slice(0, 10);
+  if (!units.length) return null;
+  const [roll, settings] = await Promise.all([readRoll(), readRollSettings()]);
+  if (!roll) return null;
+  const parts = units.flatMap((u) => rowsForUnit(roll, settings, u).map((row, i, all) => `Unit ${u}${all.length > 1 ? ` (row ${i + 1} of ${all.length})` : ""}:\n${row}`));
+  if (!parts.length) return null;
+  const when = new Date(roll.syncedAt).toLocaleString("en-CA", { timeZone: "America/Montreal", dateStyle: "medium", timeStyle: "short" });
+  return `${ROLL_NOTE}: the "${roll.tab}" tab of the team's Google Sheet, copied ${when} (Montréal time). Each line is "column letter, header: value". Use it for these units instead of opening the sheet.]\n\n${parts.join("\n\n")}`;
+}
+
 // The environment to run sessions in: the one set in Amplify, or the account's only one.
 async function environmentId(client: Anthropic): Promise<string | null> {
   const set = config().environment;
@@ -134,7 +151,9 @@ export async function sendRenewalMessage(sessionId: string, text: string): Promi
   const message = String(text ?? "").trim().slice(0, 8000);
   if (!SESSION.test(sessionId) || !message) return { ok: false, error: "Type a message first." };
   try {
-    await claude().beta.sessions.events.send(sessionId, { events: [{ type: "user.message", content: [{ type: "text", text: message }] }] });
+    const roll = await rollFor(message);
+    const content = [{ type: "text" as const, text: message }, ...(roll ? [{ type: "text" as const, text: roll }] : [])];
+    await claude().beta.sessions.events.send(sessionId, { events: [{ type: "user.message", content }] });
     return { ok: true };
   } catch (err) {
     console.error("[renewals] send", err);
@@ -153,7 +172,7 @@ export async function renewalTranscript(sessionId: string): Promise<RenewalTrans
     let error: string | undefined;
     for await (const e of client.beta.sessions.events.list(sessionId)) {
       if (e.type === "user.message" || e.type === "agent.message") {
-        const text = e.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+        const text = e.content.map((b) => (b.type === "text" && !b.text.startsWith(ROLL_NOTE) ? b.text : "")).join("");
         if (text.trim()) messages.push({ id: e.id, role: e.type === "user.message" ? "staff" : "agent", text, at: e.processed_at ?? "" });
       } else if ((e.type === "agent.tool_use" || e.type === "agent.mcp_tool_use") && e.evaluated_permission === "ask") {
         asked.set(e.id, { id: e.id, tool: e.name, detail: JSON.stringify(e.input).slice(0, 300) });

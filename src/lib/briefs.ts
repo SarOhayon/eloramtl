@@ -5,7 +5,7 @@ import { aiWarnings } from "./aiAlerts";
 import { lookUpAiKey } from "./aiKey";
 import { readAiUsage, recordAiUsage, type AiFeature } from "./aiUsage";
 import { INBOX_EMAIL, UNITS } from "@/data/building";
-import { scheduleState, todayInMontreal, type SiteContent } from "@/data/content";
+import { liveUnits, scheduleState, todayInMontreal, type SiteContent } from "@/data/content";
 import { dictionaries } from "@/i18n/dictionaries";
 import { sendTeamNotice, type NoticeCard } from "./autoEmail";
 import { readChatLog } from "./chatLog";
@@ -30,7 +30,7 @@ const clock = (hhmm: string) => {
 
 // One line per suite open for rent, for the AI and the emails.
 function suiteLine(content: SiteContent, id: string) {
-  const u = UNITS.find((x) => x.id === id);
+  const u = liveUnits(content.suites).find((x) => x.id === id);
   if (!u) return `Suite ${id}`;
   const s = content.suites[id] ?? {};
   const price = s.price ? `$${s.price.toLocaleString("en-CA")}/mo` : `from $${content.prices[u.type].toLocaleString("en-CA")}/mo`;
@@ -41,7 +41,7 @@ function suiteLine(content: SiteContent, id: string) {
 }
 // The same suite as an email card: "Suite 304 · 3 bedrooms", then price, size, floor, availability.
 function suiteCard(content: SiteContent, id: string, why?: string): NoticeCard {
-  const u = UNITS.find((x) => x.id === id);
+  const u = liveUnits(content.suites).find((x) => x.id === id);
   if (!u) return { title: `Suite ${id}`, note: why };
   const s = content.suites[id] ?? {};
   const price = s.price ? `$${s.price.toLocaleString("en-CA")}/mo` : `from $${content.prices[u.type].toLocaleString("en-CA")}/mo`;
@@ -50,7 +50,7 @@ function suiteCard(content: SiteContent, id: string, why?: string): NoticeCard {
   const sun = sides.length ? `Faces ${sides.map((x) => compassWord(sideBearing(x, content.sun.topFacing), "en")).join(" & ")} · ~${sunHours("winter", sides, content.sun.topFacing).hours} h of winter sun` : "";
   return { title: `Suite ${id} · ${TYPES[u.type]}`, meta: [price, `${u.sqft.toLocaleString("en-CA")} sq ft`, `floor ${u.floor}`, when].join(" · "), note: [why, sun].filter(Boolean).join(" — ") || undefined };
 }
-const openSuites = (content: SiteContent) => UNITS.filter((u) => ["available", "soon"].includes(content.suites[u.id]?.status ?? "")).map((u) => u.id);
+const openSuites = (content: SiteContent) => liveUnits(content.suites).filter((u) => ["available", "soon"].includes(content.suites[u.id]?.status ?? "")).map((u) => u.id);
 const unitsFor = (l: Lead) => (l.units?.length ? l.units : (l.suggestion?.picks ?? []).map((p) => p.unit));
 const personLine = (l: Lead) =>
   [l.type, l.moveIn && `move-in ${l.moveIn}`, l.source, l.phone].filter(Boolean).join(" · ") + (l.comments ? ` — “${short(l.comments.replace(/\s+/g, " "), 160)}”` : "");

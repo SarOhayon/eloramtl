@@ -6,8 +6,8 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { recordAiUsage } from "@/lib/aiUsage";
-import { ADDRESS, PHONE_MAIN_DISPLAY, UNITS } from "@/data/building";
-import { scheduleState, todayInMontreal } from "@/data/content";
+import { ADDRESS, PHONE_MAIN_DISPLAY } from "@/data/building";
+import { liveUnits, scheduleState, todayInMontreal } from "@/data/content";
 import { dictionaries } from "@/i18n/dictionaries";
 import { isAdmin } from "@/lib/adminAuth";
 import { readFaqSuggestions, saveFaqSuggestions, suggestFaqAnswers, type FaqSuggestion } from "@/lib/briefs";
@@ -105,7 +105,7 @@ async function systemPrompt() {
     .filter((f) => (f.q.en || f.q.fr) && (f.a.en || f.a.fr))
     .map((f) => `Q (EN): ${f.q.en}\nQ (FR): ${f.q.fr}\nA (EN): ${f.a.en}\nA (FR): ${f.a.fr}`)
     .join("\n\n");
-  const open = UNITS.filter((u) => ["available", "soon"].includes(content.suites[u.id]?.status ?? ""));
+  const open = liveUnits(content.suites).filter((u) => ["available", "soon"].includes(content.suites[u.id]?.status ?? ""));
   const suites = open
     .map((u) => {
       const s = content.suites[u.id] ?? {};

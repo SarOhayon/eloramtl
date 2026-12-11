@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { listLeads, updateLead } from "@/app/actions/leads";
+import { rentRollState } from "@/app/actions/rentRoll";
 import { UNITS } from "@/data/building";
 import type { SiteContent } from "@/data/content";
 import { dictionaries } from "@/i18n/dictionaries";
@@ -17,8 +18,10 @@ const dayOf = (d: string) => new Intl.DateTimeFormat("en-CA", { dateStyle: "long
 // Everyone marked Leased in Inquiries: who they are, which suite they took, and when.
 export function TenantsScreen({ content, update }: { content: SiteContent; update: Update }) {
   const [leads, setLeads] = useState<Lead[] | null>(null);
+  const [leases, setLeases] = useState<Record<string, { start?: string; end?: string }>>({});
   useEffect(() => {
     listLeads().then((l) => l && setLeads(l));
+    rentRollState().then((r) => r && setLeases(Object.fromEntries(r.rows.map((x) => [x.unit, { start: x.start, end: x.end }]))));
   }, []);
   const tenants = (leads ?? []).filter((l) => l.status === "leased").sort((a, b) => (b.statusAt ?? b.createdAt).localeCompare(a.statusAt ?? a.createdAt));
   const change = async (id: string, patch: Parameters<typeof updateLead>[1]) => {
@@ -70,7 +73,7 @@ export function TenantsScreen({ content, update }: { content: SiteContent; updat
                         const x = UNITS.find((y) => y.id === id)!;
                         return (
                           <option key={id} value={id}>
-                            {id} · {TYPES[x.type]}
+                            {id} · {TYPES[content.suites[id]?.type ?? x.type]}
                           </option>
                         );
                       })}
@@ -84,6 +87,12 @@ export function TenantsScreen({ content, update }: { content: SiteContent; updat
                   {unit && live === "leased" && (
                     <span className="inline-flex items-center gap-1.5 text-sm text-[#2f5a38]">
                       <CheckIcon className="size-4" /> Suite {unit} shows as leased on the website
+                    </span>
+                  )}
+                  {unit && leases[unit]?.end && (
+                    <span className="rounded-full bg-white px-3 py-1 text-sm text-brown ring-1 ring-sand">
+                      Lease {leases[unit].start ? `${dayOf(leases[unit].start!)} → ` : "ends "}
+                      {dayOf(leases[unit].end!)} <span className="text-brown-soft">(rent roll)</span>
                     </span>
                   )}
                 </div>

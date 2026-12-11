@@ -5,8 +5,7 @@ import { claude } from "@/lib/claude";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { recordAiUsage } from "@/lib/aiUsage";
-import { UNITS } from "@/data/building";
-import { todayInMontreal, scheduleState } from "@/data/content";
+import { liveUnits, todayInMontreal, scheduleState } from "@/data/content";
 import { dictionaries } from "@/i18n/dictionaries";
 import { isAdmin } from "@/lib/adminAuth";
 import { getContent } from "@/lib/content";
@@ -40,7 +39,7 @@ export async function suggestUnits(leadId: string): Promise<SuggestResult> {
   const content = await getContent();
   const promo = scheduleState(content.promo) === "live" ? content.promo : null;
   const types = dictionaries.en.types;
-  const open = UNITS.filter((u) => ["available", "soon"].includes(content.suites[u.id]?.status ?? ""));
+  const open = liveUnits(content.suites).filter((u) => ["available", "soon"].includes(content.suites[u.id]?.status ?? ""));
   if (!open.length) return { ok: false, error: "No suites are marked Available or Coming soon right now." };
 
   const suiteList = open

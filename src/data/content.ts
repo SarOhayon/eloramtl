@@ -2,14 +2,30 @@
 // section text and the offer. Saved in storage (content/site.json); anything not set
 // falls back to the defaults below.
 
-import { PRICE_FROM, type UnitType } from "./building";
+import { PRICE_FROM, UNITS, type Unit, type UnitType } from "./building";
 import { dictionaries } from "@/i18n/dictionaries";
 import { GALLERY, PHOTOS, type Photo } from "./photos";
 import { AUTO_REPLY_HTML, CONFIRMATION_HTML, FOLLOW_UP_HTML } from "./emailDesigns";
 import { DEFAULT_FAQ } from "./faqDefaults";
 
 export type SuiteStatus = "available" | "leased" | "soon";
-export type SuiteInfo = { status?: SuiteStatus; price?: number; availableOn?: string; plan?: string };
+export type SuiteInfo = {
+  status?: SuiteStatus;
+  price?: number;
+  availableOn?: string;
+  plan?: string;
+  // From the rent roll (Google Sheet), added when the content is read; never saved here.
+  type?: UnitType;
+  beds?: number;
+  baths?: number;
+};
+// The suites with the unit types from the rent roll, where it has them.
+export const liveUnits = (suites: Record<string, SuiteInfo>): Unit[] =>
+  UNITS.map((u) => {
+    const s = suites[u.id];
+    return s?.type ? { ...u, type: s.type, beds: s.beds ?? u.beds, baths: s.baths ?? u.baths } : u;
+  });
+
 export type AmenitySlot = "rooftop" | "gym" | "terrace" | "lounge" | "parking" | "living";
 export type Bilingual = { fr: string; en: string };
 export type LibraryItem = { src: string; name: string; type: string; uploadedAt: string };

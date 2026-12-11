@@ -6,7 +6,7 @@ import { listLeads } from "@/app/actions/leads";
 import { needsFollowUp } from "@/lib/followUp";
 import type { Lead } from "@/lib/leads";
 import { FLOORS, UNITS, UNIT_TYPES, formatPrice, type UnitType } from "@/data/building";
-import { AMENITY_SLOTS, EDITABLE_TEXT, scheduleState, readPath, type Bilingual, type Promo, type SiteContent, type SuiteStatus } from "@/data/content";
+import { liveUnits, AMENITY_SLOTS, EDITABLE_TEXT, scheduleState, readPath, type Bilingual, type Promo, type SiteContent, type SuiteStatus } from "@/data/content";
 import { GALLERY, PHOTOS, type Photo, type PhotoCategory } from "@/data/photos";
 import { dictionaries } from "@/i18n/dictionaries";
 import { PromoCard } from "../PromoCard";
@@ -28,6 +28,7 @@ import {
   PlusIcon,
   PriceIcon,
   KeyIcon,
+  SheetIcon,
   RenewIcon,
   SparkleIcon,
   TableIcon,
@@ -46,6 +47,7 @@ import { SunScreen } from "./SunScreen";
 import { AiScreen } from "./AiScreen";
 import { TenantsScreen } from "./TenantsScreen";
 import { RenewalsScreen } from "./RenewalsScreen";
+import { RentRollScreen } from "./RentRollScreen";
 import { ThemeToggle } from "./ThemeToggle";
 import { DailyReport } from "./DailyReport";
 import { aiAccount } from "@/app/actions/ai";
@@ -58,7 +60,7 @@ import { BackToTop } from "../BackToTop";
 // A deliberately simple admin: a home screen with big buttons, one task per screen,
 // plain-English help and automatic saving.
 
-type Screen = "home" | "inbox" | "promo" | "notice" | "apartments" | "showings" | "emails" | "chat" | "photos" | "prices" | "text" | "stats" | "sun" | "ai" | "tenants" | "renewals";
+type Screen = "home" | "inbox" | "promo" | "notice" | "apartments" | "showings" | "emails" | "chat" | "photos" | "prices" | "text" | "stats" | "sun" | "ai" | "tenants" | "renewals" | "rentroll";
 
 const TYPE_LABELS = dictionaries.en.types;
 const isPdf = (src: string) => src.endsWith(".pdf");
@@ -89,6 +91,7 @@ async function prepare(file: File): Promise<File> {
 export function AdminApp({ initial }: { initial: SiteContent }) {
   const [content, setContent] = useState(initial);
   const [screen, setScreen] = useState<Screen>("home");
+  const [renewalStart, setRenewalStart] = useState(""); // from Rent roll → Draft renewal
   const [saveState, setSaveState] = useState<"saved" | "pending" | "saving" | "error">("saved");
   const [notice, setNotice] = useState<{ kind: "ok" | "error" | "busy"; text: string } | null>(null);
   const version = useRef(0);
@@ -188,7 +191,15 @@ export function AdminApp({ initial }: { initial: SiteContent }) {
             {screen === "sun" && <SunScreen content={content} update={update} upload={upload} />}
             {screen === "ai" && <AiScreen content={content} update={update} />}
             {screen === "tenants" && <TenantsScreen content={content} update={update} />}
-            {screen === "renewals" && <RenewalsScreen />}
+            {screen === "renewals" && <RenewalsScreen key={renewalStart} start={renewalStart} />}
+            {screen === "rentroll" && (
+              <RentRollScreen
+                onRenew={(unit) => {
+                  setRenewalStart(`Draft the renewal notice for unit ${unit}.`);
+                  setScreen("renewals");
+                }}
+              />
+            )}
             {screen === "apartments" && <ApartmentsScreen content={content} update={update} upload={upload} />}
             {screen === "photos" && <PhotosScreen content={content} update={update} upload={upload} />}
             {screen === "prices" && <PricesScreen content={content} update={update} />}
@@ -258,6 +269,7 @@ function Home({ content, go }: { content: SiteContent; go: (s: Screen) => void }
         ),
     },
     { screen: "renewals", icon: <RenewIcon className="size-6" />, title: "Lease renewals", text: "Your renewal agent: draft renewal offer letters, download them as PDFs or save them on tenants’ cards." },
+    { screen: "rentroll", icon: <SheetIcon className="size-6" />, title: "Rent roll", text: "Your Google Sheet, linked: unit types and lease end dates, with renewals coming up." },
     { screen: "tenants", icon: <KeyIcon className="size-6" />, title: "Leased tenants", text: "Everyone who signed: the suite they took and when.", note: tenants === null ? undefined : `${tenants} leased` },
     {
       screen: "showings",
@@ -609,7 +621,7 @@ function ApartmentsScreen({ content, update, upload }: { content: SiteContent; u
       ) : (
         <>
           <div className="space-y-4">
-            {UNITS.filter((u) => u.floor === floor).map((u) => {
+            {liveUnits(content.suites).filter((u) => u.floor === floor).map((u) => {
               const s = content.suites[u.id] ?? {};
               return (
                 <section key={u.id} className="rounded-lg bg-cream p-5 shadow-sm ring-1 ring-sand">
@@ -734,7 +746,7 @@ function ApartmentsScreen({ content, update, upload }: { content: SiteContent; u
 // Every apartment in one table, to update the whole price list quickly.
 function AllApartments({ content, setSuite }: { content: SiteContent; setSuite: (id: string, patch: Record<string, unknown>) => void }) {
   const [onlyOpen, setOnlyOpen] = useState(false);
-  const rows = UNITS.filter((u) => !onlyOpen || ["available", "soon"].includes(content.suites[u.id]?.status ?? ""));
+  const rows = liveUnits(content.suites).filter((u) => !onlyOpen || ["available", "soon"].includes(content.suites[u.id]?.status ?? ""));
   const cell = "rounded-md bg-white px-3 py-2 text-base ring-1 ring-brown/20 focus:outline-none focus:ring-2 focus:ring-gold";
   return (
     <section className="rounded-lg bg-cream p-4 shadow-sm ring-1 ring-sand sm:p-5">

@@ -33,7 +33,7 @@ export async function downloadLetter(text: string, title: string) {
 const titleOf = (text: string) => (text.split("\n").find((l) => l.trim())?.replace(/^#+\s*|\*\*/g, "").trim().slice(0, 80) || "Renewal letter");
 
 // The team's lease renewal agent, as a chat in the admin.
-export function RenewalsScreen() {
+export function RenewalsScreen({ start = "" }: { start?: string }) {
   const [setup, setSetup] = useState<{ ready: boolean; missing: string[] } | null>(null);
   // The conversation in progress on this computer (its id is all the page keeps).
   const [sessionId, setSessionId] = useState(() => {
@@ -44,7 +44,7 @@ export function RenewalsScreen() {
     }
   });
   const [chat, setChat] = useState<RenewalTranscript | null>(null);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(start);
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState("");
@@ -344,6 +344,7 @@ function DriveStatus() {
         <p>
           <span className="mr-1">{good ? "✓" : "⚠"}</span>
           {message}
+          {!good && " Or skip Drive: once the Rent roll screen is linked to your sheet, the agent gets each suite’s row with your message."}
         </p>
         <span className="flex gap-3">
           <button onClick={() => setOpen(!open)} className="underline underline-offset-2">{open ? "Hide details" : "Details"}</button>
