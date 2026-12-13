@@ -58,7 +58,9 @@ export type ShowingHours = { from: string; to: string }; // "HH:MM", Montréal t
 export type Showings = {
   enabled: boolean;
   slotMinutes: number;
-  hours: Partial<Record<Weekday, ShowingHours>>; // a missing day = no showings
+  weekly: Partial<Record<Weekday, string[]>>; // the usual week: free half-hours ("10:00" = 10:00–10:30)
+  dates: Record<string, string[]>; // YYYY-MM-DD → that day's own free half-hours (instead of the usual week)
+  hours?: Partial<Record<Weekday, ShowingHours>>; // older settings: one from–to range per day (read once, then replaced)
   blocked: string[]; // YYYY-MM-DD days with no showings (holidays, days off)
   minNoticeHours: number; // how soon a visitor can book
   daysAhead: number; // how far ahead
@@ -161,7 +163,8 @@ export const DEFAULT_CONTENT: SiteContent = {
   showings: {
     enabled: false,
     slotMinutes: 30,
-    hours: { "1": { from: "10:00", to: "17:00" }, "2": { from: "10:00", to: "17:00" }, "3": { from: "10:00", to: "17:00" }, "4": { from: "10:00", to: "17:00" }, "5": { from: "10:00", to: "17:00" } },
+    weekly: Object.fromEntries((["1", "2", "3", "4", "5"] as const).map((d) => [d, Array.from({ length: 14 }, (_, i) => `${String(10 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`)])),
+    dates: {},
     blocked: [],
     minNoticeHours: 12,
     daysAhead: 21,

@@ -2,22 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { addShowingByHand, cancelShowing, listLeads } from "@/app/actions/leads";
-import { todayInMontreal, type ShowingHours, type Showings, type SiteContent, type Weekday } from "@/data/content";
+import { todayInMontreal, type Showings, type SiteContent } from "@/data/content";
+import { cellsOn } from "@/lib/showingGrid";
+import { AvailabilityGrid } from "./AvailabilityGrid";
 import type { Lead } from "@/lib/leads";
 import { ArrowLeftIcon, CalendarIcon, CloseIcon, PlusIcon } from "./AdminIcons";
 import { Attendance } from "./Attendance";
 import { WhereToggle } from "./InboxScreen";
 import { ScreenTitle, Step, Switch, bigBtn, field, softBtn, useNow, type Update } from "./ui";
 
-const DAYS: { key: Weekday; label: string }[] = [
-  { key: "1", label: "Monday" },
-  { key: "2", label: "Tuesday" },
-  { key: "3", label: "Wednesday" },
-  { key: "4", label: "Thursday" },
-  { key: "5", label: "Friday" },
-  { key: "6", label: "Saturday" },
-  { key: "0", label: "Sunday" },
-];
 const longDay = new Intl.DateTimeFormat("en-CA", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
 const dayOf = (d: string) => longDay.format(new Date(`${d}T00:00:00Z`));
 
@@ -25,12 +18,6 @@ const dayOf = (d: string) => longDay.format(new Date(`${d}T00:00:00Z`));
 export function ShowingsScreen({ content, update }: { content: SiteContent; update: Update }) {
   const s = content.showings;
   const set = (patch: Partial<Showings>) => update((c) => ({ ...c, showings: { ...c.showings, ...patch } }));
-  const setDay = (day: Weekday, hours: ShowingHours | undefined) => {
-    const next = { ...s.hours };
-    if (hours) next[day] = hours;
-    else delete next[day];
-    set({ hours: next });
-  };
   const [dayOff, setDayOff] = useState("");
 
   return (
@@ -45,30 +32,8 @@ export function ShowingsScreen({ content, update }: { content: SiteContent; upda
           <Switch on={s.enabled} onChange={(v) => set({ enabled: v })} label={s.enabled ? "Booking button in the automatic reply" : "Online booking is OFF"} />
         </Step>
 
-        <Step n={2} title="Your showing hours" help="Tick the days you do showings and set the hours. Each showing takes one time slot.">
-          <div className="space-y-2">
-            {DAYS.map(({ key, label }) => {
-              const h = s.hours[key];
-              return (
-                <div key={key} className="flex flex-wrap items-center gap-3 rounded-md bg-white px-4 py-3 ring-1 ring-sand">
-                  <label className="flex w-40 items-center gap-3">
-                    <input type="checkbox" className="size-5 accent-[#503d32]" checked={Boolean(h)} onChange={(e) => setDay(key, e.target.checked ? { from: "10:00", to: "17:00" } : undefined)} />
-                    <span className="font-medium">{label}</span>
-                  </label>
-                  {h ? (
-                    <div className="flex items-center gap-2">
-                      <input type="time" step={900} className={`${field} w-36`} value={h.from} onChange={(e) => e.target.value && setDay(key, { ...h, from: e.target.value })} aria-label={`${label} from`} />
-                      <span className="text-brown-soft">to</span>
-                      <input type="time" step={900} className={`${field} w-36`} value={h.to} onChange={(e) => e.target.value && setDay(key, { ...h, to: e.target.value })} aria-label={`${label} to`} />
-                      {h.from >= h.to && <span className="text-sm text-red-800">The end must be after the start.</span>}
-                    </div>
-                  ) : (
-                    <span className="text-brown-soft">No showings</span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+        <Step n={2} title="When you’re free" help="Paint your free hours like when2meet. Visitors can only book inside them; each change saves right away and the booking page follows it.">
+          <AvailabilityGrid s={s} set={set} />
           <div className="mt-5 grid gap-4 sm:grid-cols-3">
             <label className="block">
               <span className="mb-1 block font-medium">Length of a showing</span>
@@ -338,8 +303,7 @@ export function WeekSchedule({ leads, showings, loading }: { leads: Lead[]; show
       <div className="grid gap-2 md:grid-cols-7">
         {days.map((d) => {
           const list = inWeek.filter((l) => l.showing!.date === d).sort((a, b) => a.showing!.time.localeCompare(b.showing!.time));
-          const weekday = String(new Date(`${d}T00:00:00Z`).getUTCDay()) as Weekday;
-          const closed = !showings.hours[weekday] || showings.blocked.includes(d);
+          const closed = cellsOn(showings, d).length === 0;
           const isToday = d === today;
           return (
             <div key={d} className={`min-h-28 rounded-md p-2.5 ring-1 ${isToday ? "bg-white ring-2 ring-gold" : closed ? "bg-cream-deep/60 ring-sand" : "bg-white ring-sand"} ${d < today ? "opacity-70" : ""}`}>

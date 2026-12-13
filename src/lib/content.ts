@@ -3,6 +3,7 @@ import { UNITS } from "@/data/building";
 import { DEFAULT_CONTENT, type EmailTemplate, type SiteContent } from "@/data/content";
 import { withLogo } from "@/data/emailDesigns";
 import { readUnitTypes } from "./rentRoll";
+import { usualWeek } from "./showingGrid";
 import { getFile, putFile } from "./storage";
 
 const KEY = "content/site.json";
@@ -40,7 +41,14 @@ function merge(saved: Saved): SiteContent {
     promo: mergePromo(saved),
     // Earlier saves had a single banner.
     notices: saved.notices ?? (saved.notice ? [{ ...saved.notice, id: "banner-1" }] : d.notices),
-    showings: { ...d.showings, ...saved.showings, email: logoUp({ ...d.showings.email, ...saved.showings?.email }) },
+    showings: {
+      ...d.showings,
+      ...saved.showings,
+      // Settings saved before the grid: their from–to hours become the usual week.
+      weekly: saved.showings?.weekly ?? (saved.showings?.hours ? usualWeek({ hours: saved.showings.hours }) : d.showings.weekly),
+      dates: saved.showings?.dates ?? {},
+      email: logoUp({ ...d.showings.email, ...saved.showings?.email }),
+    },
     emails: {
       autoReply: bookingUp(logoUp({ ...d.emails.autoReply, ...saved.emails?.autoReply })),
       followUp: logoUp({ ...d.emails.followUp, ...saved.emails?.followUp }),

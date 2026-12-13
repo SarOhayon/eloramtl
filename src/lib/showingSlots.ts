@@ -1,6 +1,7 @@
-import type { Showings, Weekday } from "@/data/content";
+import type { Showings } from "@/data/content";
+import { cellsOn, rangesOf } from "./showingGrid";
 
-// Works out the showing times visitors can book: the weekly hours set in the admin, minus days
+// Works out the showing times visitors can book: the hours painted in the admin, minus days
 // off, times already booked and anything too soon. All times are Montréal wall-clock time.
 
 export type DaySlots = { date: string; times: string[] }; // YYYY-MM-DD, ["10:00", "10:30", …]
@@ -8,7 +9,6 @@ export type Booked = { date: string; time: string };
 
 const TZ = "America/Montreal";
 const pad = (n: number) => String(n).padStart(2, "0");
-const toMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 const toHhmm = (m: number) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 
 // Montréal wall-clock time of an instant, as if it were UTC (handy for date arithmetic).
@@ -30,7 +30,6 @@ export function montrealToUtc(date: string, time: string): Date {
 export function freeSlots(s: Showings, booked: Booked[], now = new Date()): DaySlots[] {
   if (!s.enabled) return [];
   const taken = new Set(booked.map((b) => `${b.date} ${b.time}`));
-  const blocked = new Set(s.blocked);
   const nowWall = wallClock(now);
   const earliest = nowWall + s.minNoticeHours * 3600e3;
   const today = new Date(nowWall);
@@ -38,12 +37,13 @@ export function freeSlots(s: Showings, booked: Booked[], now = new Date()): DayS
   for (let i = 0; i <= s.daysAhead; i++) {
     const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + i));
     const date = d.toISOString().slice(0, 10);
-    const hours = s.hours[String(d.getUTCDay()) as Weekday];
-    if (!hours || blocked.has(date)) continue;
     const times: string[] = [];
-    for (let m = toMinutes(hours.from); m + s.slotMinutes <= toMinutes(hours.to); m += s.slotMinutes) {
-      const time = toHhmm(m);
-      if (d.getTime() + m * 60e3 >= earliest && !taken.has(`${date} ${time}`)) times.push(time);
+    // A showing fits where enough free half-hours follow each other.
+    for (const range of rangesOf(cellsOn(s, date))) {
+      for (let m = range.from; m + s.slotMinutes <= range.to; m += s.slotMinutes) {
+        const time = toHhmm(m);
+        if (d.getTime() + m * 60e3 >= earliest && !taken.has(`${date} ${time}`)) times.push(time);
+      }
     }
     if (times.length) days.push({ date, times });
   }
