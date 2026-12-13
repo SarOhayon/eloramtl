@@ -76,6 +76,7 @@ export type AutoEmails = {
   weekly: { enabled: boolean }; // Monday 8 a.m. summary to the leasing inbox
   morning: { enabled: boolean }; // 7:30 a.m. brief to the leasing inbox, every day
   cheatSheet: { enabled: boolean }; // pre-tour cheat sheet to the leasing inbox at check-in
+  adobeReminder: { enabled: boolean }; // automatic "look for Adobe's email" reminder after a renewal is sent for e-signature (the Google script asks)
   testMode: boolean; // while the site is being set up: emails meant for clients go to the leasing inbox instead…
   testAddresses: string[]; // …except these (your own test emails), which get the real emails like a client
   emailOutsideLeads: boolean; // email people from the mailbox import or added by hand (off: never)
@@ -200,6 +201,7 @@ export const DEFAULT_CONTENT: SiteContent = {
     weekly: { enabled: true },
     morning: { enabled: true },
     cheatSheet: { enabled: true },
+    adobeReminder: { enabled: true },
     testMode: true,
     testAddresses: [],
     emailOutsideLeads: false,

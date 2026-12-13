@@ -55,6 +55,7 @@ function merge(saved: Saved): SiteContent {
       weekly: { ...d.emails.weekly, ...saved.emails?.weekly },
       morning: { ...d.emails.morning, ...saved.emails?.morning },
       cheatSheet: { ...d.emails.cheatSheet, ...saved.emails?.cheatSheet },
+      adobeReminder: { ...d.emails.adobeReminder, ...saved.emails?.adobeReminder },
       testMode: saved.emails?.testMode ?? d.emails.testMode,
       testAddresses: saved.emails?.testAddresses ?? d.emails.testAddresses,
       emailOutsideLeads: saved.emails?.emailOutsideLeads ?? d.emails.emailOutsideLeads,

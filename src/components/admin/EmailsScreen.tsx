@@ -104,6 +104,10 @@ export function EmailsScreen({ content, update }: { content: SiteContent; update
         <Step n={6} title="Pre-tour cheat sheet" help="When you check someone in for their showing (“Came”), the leasing inbox gets a one-glance sheet: who they are, budget, move-in, pets, what they asked, the suites to show and two talking points.">
           <Switch on={e.cheatSheet.enabled} onChange={(v) => setEmails({ cheatSheet: { enabled: v } })} label={e.cheatSheet.enabled ? "On" : "Off"} />
         </Step>
+
+        <Step n={7} title="Adobe e-signature reminder" help="About an hour after you send a lease renewal for signature in Adobe Acrobat Sign, the Google script in leasing@ asks the website to email the tenant: look for Adobe Sign’s message, and check spam. Turn it off and the script sends nothing. To send one by hand, go to Lease renewals.">
+          <Switch on={e.adobeReminder.enabled} onChange={(v) => setEmails({ adobeReminder: { enabled: v } })} label={e.adobeReminder.enabled ? "On" : "Off"} />
+        </Step>
       </div>
     </>
   );
