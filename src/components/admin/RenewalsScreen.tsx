@@ -5,9 +5,7 @@ import { answerRenewalRequest, renewalConnection, renewalSetup, renewalTranscrip
 import { listLeads } from "@/app/actions/leads";
 import type { Lead } from "@/lib/leads";
 import { RenewIcon } from "./AdminIcons";
-import { ScreenTitle, field, softBtn, type Update } from "./ui";
-import type { SiteContent } from "@/data/content";
-import { AdobeReminderCard } from "./AdobeReminderCard";
+import { ScreenTitle, field, softBtn } from "./ui";
 
 const KEY = "elora-renewal-session";
 const EXAMPLES = [
@@ -35,7 +33,7 @@ export async function downloadLetter(text: string, title: string) {
 const titleOf = (text: string) => (text.split("\n").find((l) => l.trim())?.replace(/^#+\s*|\*\*/g, "").trim().slice(0, 80) || "Renewal letter");
 
 // The team's lease renewal agent, as a chat in the admin.
-export function RenewalsScreen({ start = "", content, update }: { start?: string; content: SiteContent; update: Update }) {
+export function RenewalsScreen({ start = "" }: { start?: string }) {
   const [setup, setSetup] = useState<{ ready: boolean; missing: string[] } | null>(null);
   // The conversation in progress on this computer (its id is all the page keeps).
   const [sessionId, setSessionId] = useState(() => {
@@ -133,11 +131,6 @@ export function RenewalsScreen({ start = "", content, update }: { start?: string
         icon={<RenewIcon className="size-5" />}
         title="Lease renewals"
         help="Your renewal agent, for the whole team. Ask it to draft renewal offer letters (French or English), then download each one as a PDF on the ELORA MTL letterhead or save it on the tenant’s card. Always read a letter before sending it."
-      />
-      <AdobeReminderCard
-        enabled={content.emails.adobeReminder.enabled}
-        testMode={content.emails.testMode}
-        onEnabled={(on) => update((c) => ({ ...c, emails: { ...c.emails, adobeReminder: { enabled: on } } }))}
       />
       {setup && !setup.ready && (
         <p className="mb-4 rounded-md bg-gold-light/60 px-4 py-3 text-brown">

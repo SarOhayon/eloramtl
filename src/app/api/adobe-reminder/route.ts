@@ -9,7 +9,7 @@ async function authorized(request: Request) {
   const given = (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
   return rollKeyMatches(given, (await readRollSettings()).key);
 }
-const forbidden = () => Response.json({ ok: false, error: "Wrong key: copy it again from the admin (Lease renewals → Adobe e-signature reminder)." }, { status: 403 });
+const forbidden = () => Response.json({ ok: false, error: "Wrong key: copy it again from the admin (Automatic emails → Adobe e-signature reminder)." }, { status: 403 });
 
 export async function GET(request: Request) {
   if (!(await authorized(request))) return forbidden();

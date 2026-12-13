@@ -4,7 +4,7 @@
 // website (one template, logged in the admin) and obey the admin's On/Off switch.
 //
 // 1. Add these two lines to your existing CONFIG object (values from the admin:
-//    Lease renewals → Adobe e-signature reminder → "Connect the Google script"):
+//    Automatic emails → Adobe e-signature reminder → "Connect the Google script"):
 //
 //      BACKEND_URL: 'https://YOUR-SITE/api/adobe-reminder',
 //      BACKEND_KEY: 'PASTE-THE-KEY-HERE',

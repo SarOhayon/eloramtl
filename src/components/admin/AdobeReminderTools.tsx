@@ -2,14 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { adobeReminderInfo, sendAdobeReminderNow, type AdobeReminderInfo } from "@/app/actions/adobeReminder";
-import { Switch, bigBtn, field } from "./ui";
+import { ADOBE_HTML, ADOBE_SUBJECT } from "@/data/adobeReminderEmail";
+import { EMAIL_LOGO_CID, EMAIL_LOGO_PNG_BASE64 } from "@/data/emailLogo";
+import { bigBtn, field } from "./ui";
 
 const when = new Intl.DateTimeFormat("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Montreal" });
 
-// The "look for Adobe's email" reminder for lease renewals sent for e-signature: the automatic
-// one (sent by the Google script in leasing@ about an hour after each Adobe send) can be turned
-// off here; the button sends one now, on or off.
-export function AdobeReminderCard({ enabled, testMode, onEnabled }: { enabled: boolean; testMode: boolean; onEnabled: (on: boolean) => void }) {
+// Automatic emails → Adobe e-signature reminder: the email, a button to send one now (works with
+// the automatic reminders on or off), recent reminders, and the values the Google script needs.
+export function AdobeReminderTools({ enabled, testMode }: { enabled: boolean; testMode: boolean }) {
+  const [preview, setPreview] = useState(false);
   const [info, setInfo] = useState<AdobeReminderInfo | null>(null);
   const [unit, setUnit] = useState("");
   const [name, setName] = useState("");
@@ -50,18 +52,22 @@ export function AdobeReminderCard({ enabled, testMode, onEnabled }: { enabled: b
   };
 
   return (
-    <section className="mb-6 rounded-lg bg-cream p-5 shadow-sm ring-1 ring-sand">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="max-w-xl">
-          <h2 className="font-display text-2xl text-ink">Adobe e-signature reminder</h2>
-          <p className="mt-1 text-brown-soft">An email telling tenants to look for Adobe Sign’s message (and check spam), sent about an hour after a renewal goes out for signature.</p>
-        </div>
-        <Switch on={enabled} onChange={onEnabled} label={enabled ? "Automatic: on" : "Automatic: off"} />
-      </div>
-      {testMode && <p className="mt-3 rounded-md bg-gold-light/60 px-4 py-2 text-sm text-brown">Test mode is on (Automatic emails): reminders go to the leasing inbox, except to your test addresses.</p>}
-      {!enabled && <p className="mt-3 text-sm text-brown-soft">The Google script won’t send anything while this is off. The button below still works.</p>}
+    <div className="mt-5">
+      {testMode && <p className="rounded-md bg-gold-light/60 px-4 py-2 text-sm text-brown">Test mode is on (top of this page): reminders go to the leasing inbox, except to your test addresses.</p>}
+      {!enabled && <p className="mt-2 text-sm text-brown-soft">The Google script sends nothing while this is off. “Send now” below still works.</p>}
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-[12rem_1fr_1fr_auto] sm:items-end">
+      <button className="mt-4 text-sm font-medium text-brown underline underline-offset-4" onClick={() => setPreview(!preview)}>
+        {preview ? "Hide the email" : "See the email"}
+      </button>
+      {preview && (
+        <div className="mt-2 overflow-hidden rounded-md ring-1 ring-sand">
+          <p className="bg-white px-4 py-2 text-sm text-brown"><span className="text-brown-soft">Subject:</span> {ADOBE_SUBJECT}</p>
+          <iframe title="Adobe reminder email" className="h-[640px] w-full bg-[#f4f3f0]" srcDoc={ADOBE_HTML.replace(`cid:${EMAIL_LOGO_CID}`, `data:image/png;base64,${EMAIL_LOGO_PNG_BASE64}`)} />
+        </div>
+      )}
+
+      <h3 className="mt-6 font-medium text-ink">Send one now</h3>
+      <div className="mt-2 grid gap-3 sm:grid-cols-[12rem_1fr_1fr_auto] sm:items-end">
         <label className="block">
           <span className="text-sm text-brown-soft">Suite (or just type the email)</span>
           <select className={`${field} mt-1 py-2.5`} value={unit} onChange={(e) => pick(e.target.value)}>
@@ -119,6 +125,6 @@ export function AdobeReminderCard({ enabled, testMode, onEnabled }: { enabled: b
           <p className="text-brown-soft">Keep the key private. Making a new key in Rent roll means pasting it in both scripts again.</p>
         </div>
       </details>
-    </section>
+    </div>
   );
 }

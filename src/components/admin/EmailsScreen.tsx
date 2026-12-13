@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { morningStatus, sendMorningBriefNow } from "@/app/actions/leads";
+import { AdobeReminderTools } from "./AdobeReminderTools";
 import { DEFAULT_CONTENT, type AutoEmails, type SiteContent } from "@/data/content";
 import { MailIcon } from "./AdminIcons";
 import { EmailEditor } from "./EmailEditor";
@@ -105,8 +106,9 @@ export function EmailsScreen({ content, update }: { content: SiteContent; update
           <Switch on={e.cheatSheet.enabled} onChange={(v) => setEmails({ cheatSheet: { enabled: v } })} label={e.cheatSheet.enabled ? "On" : "Off"} />
         </Step>
 
-        <Step n={7} title="Adobe e-signature reminder" help="About an hour after you send a lease renewal for signature in Adobe Acrobat Sign, the Google script in leasing@ asks the website to email the tenant: look for Adobe Sign’s message, and check spam. Turn it off and the script sends nothing. To send one by hand, go to Lease renewals.">
+        <Step n={7} title="Adobe e-signature reminder" help="About an hour after you send a lease renewal for signature in Adobe Acrobat Sign, the Google script in leasing@ asks the website to email the tenant: look for Adobe Sign’s message, and check spam. Turn it off and the script sends nothing.">
           <Switch on={e.adobeReminder.enabled} onChange={(v) => setEmails({ adobeReminder: { enabled: v } })} label={e.adobeReminder.enabled ? "On" : "Off"} />
+          <AdobeReminderTools enabled={e.adobeReminder.enabled} testMode={e.testMode} />
         </Step>
       </div>
     </>

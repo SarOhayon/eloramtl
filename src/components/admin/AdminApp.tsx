@@ -191,7 +191,7 @@ export function AdminApp({ initial }: { initial: SiteContent }) {
             {screen === "sun" && <SunScreen content={content} update={update} upload={upload} />}
             {screen === "ai" && <AiScreen content={content} update={update} />}
             {screen === "tenants" && <TenantsScreen content={content} update={update} />}
-            {screen === "renewals" && <RenewalsScreen key={renewalStart} start={renewalStart} content={content} update={update} />}
+            {screen === "renewals" && <RenewalsScreen key={renewalStart} start={renewalStart} />}
             {screen === "rentroll" && (
               <RentRollScreen
                 onRenew={(unit) => {
