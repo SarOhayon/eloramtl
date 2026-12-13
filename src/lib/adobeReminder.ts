@@ -1,4 +1,4 @@
-import { ADOBE_HTML, ADOBE_SUBJECT, ADOBE_TEXT, LEASING_EMAIL } from "@/data/adobeReminderEmail";
+import { ADOBE_HTML, ADOBE_SENDER_NAME, ADOBE_SUBJECT, ADOBE_TEXT, LEASING_EMAIL } from "@/data/adobeReminderEmail";
 import { INBOX_EMAIL } from "@/data/building";
 import { EMAIL_LOGO_CID, EMAIL_LOGO_PNG_BASE64 } from "@/data/emailLogo";
 import { logActivity, readActivity, type Activity } from "./activity";
@@ -27,7 +27,7 @@ export async function sendAdobeReminder({ to, name, unit, document, by }: { to: 
   const sentTo = redirected ? inbox : email;
   const ok = await sendMail({
     to: sentTo,
-    fromName: "Elora MTL",
+    fromName: ADOBE_SENDER_NAME,
     replyTo: LEASING_EMAIL,
     subject: `${redirected ? `[TEST · would have gone to ${email}] ` : ""}${ADOBE_SUBJECT}`,
     text: ADOBE_TEXT,

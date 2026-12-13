@@ -1,93 +1,96 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Elora MTL · "Adobe Reminder Email" Apps Script (leasing@eloramtl.com)
-// Drop-in replacement for sendDueReminders_ : reminders now go out through the
-// website (one template, logged in the admin) and obey the admin's On/Off switch.
+// Connects the script to the website: reminders are sent by the website (same email,
+// logged in the admin) and only while Automatic emails → Adobe e-signature reminder is On.
 //
-// 1. Add these two lines to your existing CONFIG object (values from the admin:
-//    Automatic emails → Adobe e-signature reminder → "Connect the Google script"):
+// 1. In CONFIG, add these two lines (values: admin → Automatic emails → step 7 →
+//    "Connect the Google script"):
 //
 //      BACKEND_URL: 'https://YOUR-SITE/api/adobe-reminder',
 //      BACKEND_KEY: 'PASTE-THE-KEY-HERE',
 //
-// 2. Replace your whole sendDueReminders_ function with the one below.
-//    Everything else (Gmail parsing, logging in "Sent", Team View update) stays.
+// 2. Replace the whole sendDueReminders_ function with the two functions below.
+//    Nothing else changes: run(), setup(), the Gmail search, the "Sent" tab and
+//    Team View all stay as they are. buildText_/buildHtml_/TEST_MODE are no longer
+//    used for reminders (you can leave them).
 //
-// TEST_MODE in the script no longer matters for reminders: the admin's Test mode
-// (Automatic emails) decides. While it's on, reminders go to the website's leasing
-// inbox, except to the test addresses listed there.
+// Test mode now lives in the admin (Automatic emails, top of the page): while it's on,
+// reminders go to the website's leasing inbox, except to the test addresses listed there.
+// Tenants get the real reminder only when it's off.
 // ─────────────────────────────────────────────────────────────────────────────
 
-function sendDueReminders_() {
-  var sheet = SpreadsheetApp.openById(CONFIG.SHEET_ID || '1uaO7_JkjSTKitVUPiM_K6_ohGFK0ipUcfcjQUwGsUPo').getSheetByName('Sent');
-  if (!sheet || sheet.getLastRow() < 2) return;
+// Step 3: send reminders that are due, through the website
+function sendDueReminders_(sh) {
+  const last = sh.getLastRow();
+  if (last < 2) return;
+  const now = new Date();
+  const due = sh.getRange(2, 1, last - 1, 12).getValues()
+    .map((r, i) => ({ r: r, rowNum: i + 2 }))
+    .filter(x => x.r[6] === 'Pending' && x.r[5] instanceof Date && x.r[5] <= now);
+  if (!due.length) return;   // nothing due: don't even call the website
 
-  // Fail safe: no answer from the website → send nothing, rows stay "Pending" for the next run.
-  var enabled;
+  // Is the automatic reminder On in the admin? No clear answer → send nothing (rows stay Pending).
+  let enabled;
   try {
-    var check = UrlFetchApp.fetch(CONFIG.BACKEND_URL, {
-      method: 'get',
-      headers: { Authorization: 'Bearer ' + CONFIG.BACKEND_KEY },
-      muteHttpExceptions: true,
+    const res = UrlFetchApp.fetch(CONFIG.BACKEND_URL, {
+      method: 'get', headers: { Authorization: 'Bearer ' + CONFIG.BACKEND_KEY }, muteHttpExceptions: true,
     });
-    if (check.getResponseCode() !== 200) {
-      console.warn('Adobe reminder: website answered ' + check.getResponseCode() + ', nothing sent. ' + check.getContentText());
+    if (res.getResponseCode() !== 200) {
+      console.warn('Website answered ' + res.getResponseCode() + ', nothing sent: ' + res.getContentText());
       return;
     }
-    enabled = JSON.parse(check.getContentText()).enabled === true;
-  } catch (err) {
-    console.warn('Adobe reminder: website unreachable, nothing sent. ' + err);
+    enabled = JSON.parse(res.getContentText()).enabled === true;
+  } catch (e) {
+    console.warn('Website unreachable, nothing sent: ' + e);
     return;
   }
 
-  var values = sheet.getDataRange().getValues();
-  var head = values[0].map(function (h) { return String(h).trim().toLowerCase(); });
-  var col = function (name) {
-    var i = head.indexOf(name.toLowerCase());
-    if (i < 0) throw new Error('Column "' + name + '" not found in the Sent tab.');
-    return i;
-  };
-  var C = {
-    email: col('Tenant email'), doc: col('Document'), due: col('Reminder due'), status: col('Status'),
-    sentAt: col('Reminder sent at'), name: col('Tenant name'), unit: col('Unit'),
-  };
-  var now = new Date();
-  var TOO_LATE_MS = 3 * 60 * 60 * 1000;
+  due.forEach(({ r, rowNum }) => {
+    const status = text => sh.getRange(rowNum, 7).setValue(text);
 
-  for (var r = 1; r < values.length; r++) {
-    var row = values[r];
-    if (String(row[C.status]).trim() !== 'Pending') continue;
-    var due = row[C.due] instanceof Date ? row[C.due] : new Date(row[C.due]);
-    if (isNaN(due.getTime()) || due > now) continue;
-    var setStatus = function (text, sentAt) {
-      sheet.getRange(r + 1, C.status + 1).setValue(text);
-      if (sentAt) sheet.getRange(r + 1, C.sentAt + 1).setValue(sentAt);
-    };
+    // Found too late (e.g. an old Adobe email): log it, but don't send a "we just sent it" reminder
+    if (now - r[5] > CONFIG.MAX_LATE_HOURS * 3600000) return status('Skipped (found too late for a reminder)');
+    if (!enabled) return status('Skipped (turned off in admin)');
 
-    if (now.getTime() - due.getTime() > TOO_LATE_MS) { setStatus('Skipped (found too late for a reminder)'); continue; }
-    if (!enabled) { setStatus('Skipped (turned off in admin)'); continue; }
+    const tenants = String(r[2]).split(',').map(s => s.trim()).filter(Boolean);
+    if (!tenants.length) return;
+    const results = tenants.map(to => postReminder_(to, String(r[10] || '').trim(), String(r[11] || '').trim(), String(r[3] || '').trim()));
 
-    try {
-      var res = UrlFetchApp.fetch(CONFIG.BACKEND_URL, {
-        method: 'post',
-        contentType: 'application/json',
-        headers: { Authorization: 'Bearer ' + CONFIG.BACKEND_KEY },
-        payload: JSON.stringify({
-          to: String(row[C.email]).trim(),
-          name: String(row[C.name] || '').trim(),
-          unit: String(row[C.unit] || '').trim(),
-          document: String(row[C.doc] || '').trim(),
-        }),
-        muteHttpExceptions: true,
-      });
-      var code = res.getResponseCode();
-      var out = {};
-      try { out = JSON.parse(res.getContentText()); } catch (e) {}
-      if (code === 200 && out.ok) setStatus(out.redirected ? 'Sent (Test mode: went to ' + out.sentTo + ')' : 'Sent', new Date());
-      else if (out.skipped) setStatus('Skipped (turned off in admin)');
-      else if (code === 400) setStatus('Failed (email address not valid)');
-      else console.warn('Adobe reminder for row ' + (r + 1) + ' not sent yet (' + code + '): ' + res.getContentText()); // stays Pending, retried next run
-    } catch (err) {
-      console.warn('Adobe reminder: website unreachable for row ' + (r + 1) + ', will retry. ' + err); // stays Pending
+    const sent = results.filter(x => x.state === 'sent');
+    const retry = results.filter(x => x.state === 'retry');
+    if (!sent.length && retry.length && results.every(x => x.state !== 'skipped' && x.state !== 'bad')) {
+      console.warn('Row ' + rowNum + ' not sent yet, will retry: ' + retry.map(x => x.note).join('; '));
+      return;   // stays Pending, tried again in 5 minutes
     }
+    if (results.every(x => x.state === 'skipped')) return status('Skipped (turned off in admin)');
+    if (sent.length === results.length) {
+      const test = sent.filter(x => x.redirected);
+      status(test.length ? 'Sent (Test mode: went to ' + test[0].sentTo + ')' : 'Sent');
+    } else {
+      status('Partly sent: ' + results.map(x => x.to + ' → ' + (x.state === 'sent' ? 'sent' : x.note)).join('; '));
+    }
+    if (sent.length) sh.getRange(rowNum, 8).setValue(new Date());
+  });
+}
+
+// Asks the website to email one tenant. state: sent | skipped (turned off) | bad (address) | retry
+function postReminder_(to, name, unit, documentName) {
+  try {
+    const res = UrlFetchApp.fetch(CONFIG.BACKEND_URL, {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { Authorization: 'Bearer ' + CONFIG.BACKEND_KEY },
+      payload: JSON.stringify({ to: to, name: name, unit: unit, document: documentName }),
+      muteHttpExceptions: true,
+    });
+    const code = res.getResponseCode();
+    let out = {};
+    try { out = JSON.parse(res.getContentText()); } catch (e) {}
+    if (code === 200 && out.ok) return { to: to, state: 'sent', sentTo: out.sentTo, redirected: !!out.redirected };
+    if (out.skipped) return { to: to, state: 'skipped', note: 'turned off in admin' };
+    if (code === 400) return { to: to, state: 'bad', note: 'email address not valid' };
+    return { to: to, state: 'retry', note: 'website answered ' + code + ' ' + (out.error || '') };
+  } catch (e) {
+    return { to: to, state: 'retry', note: 'website unreachable (' + e + ')' };
   }
 }
